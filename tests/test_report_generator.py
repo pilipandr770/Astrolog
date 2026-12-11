@@ -217,6 +217,11 @@ def test_generate_and_send_report_dispatches_to_jyotish_path(tmp_path):
         "date": "15.05.1990", "time": "14:30", "place": "Berlin, Deutschland",
     }
     assert mock_pdf.call_args.kwargs["segments"] == fake_segments
+    # Daten für Deckblatt-Karte und Dasha-Zeitstrahl
+    assert mock_pdf.call_args.kwargs["houses"] == _fake_chart_with_moon()["houses"]
+    assert mock_pdf.call_args.kwargs["mahadashas"]
+    assert mock_pdf.call_args.kwargs["antardashas"][0]["lord"] == "Sun"
+    assert mock_pdf.call_args.kwargs["birth_date"] == date(1990, 5, 15)
     mock_doc.assert_called_once()
     assert mock_doc.call_args[0][2] == "Jyotish-Auswertung.pdf"
     expected_end_date = (date.today() + timedelta(days=report_generator.CALENDAR_DAYS - 1)).isoformat()

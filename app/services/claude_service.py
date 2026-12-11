@@ -10,7 +10,7 @@ TODO: промпт не финализирован, нужно протести�
 import anthropic
 from app.config import Config
 from app.models import settings
-from app.services import jyotish
+from app.services import chart_svg, jyotish
 
 client = anthropic.Anthropic(api_key=Config.ANTHROPIC_API_KEY)
 
@@ -456,10 +456,69 @@ def _format_house_activation(activation: dict) -> str:
     return "\n".join(lines)
 
 
-_PLANET_ABBR_LEGEND = (
-    "Su=Sun, Mo=Moon, Ma=Mars, Me=Mercury, Ju=Jupiter, Ve=Venus, "
-    "Sa=Saturn, Ra=Rahu, Ke=Ketu"
-)
+PLANET_GLYPHS = chart_svg.PLANET_GLYPHS
+
+
+def _report_positions_text(houses: dict) -> str:
+    """
+    Positionen für den VOLLEN Bericht — mit Symbol (dasselbe wie in Karte,
+    Kalender und Dasha-Zeitstrahl im PDF, siehe chart_svg) und Grad, damit
+    Claudes Positionstabelle zugleich die Symbol-Legende ist.
+    """
+    return "\n".join(
+        f"- {PLANET_GLYPHS.get(name, '')} {name}: {data['sign']} "
+        f"{int(data.get('degree', 0))}° (Haus {data.get('house', '?')})"
+        for name, data in houses.items()
+    )
+
+
+_LAL_KITAB_SECTIONS = """\
+1. Positionstabelle (siehe unten).
+2. Ein Zitatblock (Markdown "> ") mit den 3 wichtigsten Kernaussagen dieser \
+Karte, als Aufzählung im Zitat ("> - "), je ein kurzer Satz.
+3. Grundthema der Karte — was die Konstellation als Ganzes ausmacht.
+4. Stärken und Talente — konkret aus den Befunden mit positiven Effekten.
+5. Herausforderungen — Themen, die Aufmerksamkeit brauchen, ohne Angst zu machen.
+6. Lebensbereiche — kurze Unterabschnitte (### ) zu Beruf und Finanzen, \
+Beziehungen und Familie, Wohlbefinden; nur soweit die Befunde etwas dazu hergeben.
+7. Empfehlungen (Upay) — nummerierte Liste konkreter, alltagstauglicher \
+Handlungen, NUR aus den mitgelieferten Upay-Empfehlungen, je mit einem Satz Begründung."""
+
+_JYOTISH_SECTIONS = """\
+1. Positionstabelle (siehe unten).
+2. Ein Zitatblock (Markdown "> ") mit den 3 wichtigsten Kernaussagen für die \
+aktuelle Lebensphase, als Aufzählung im Zitat ("> - "), je ein kurzer Satz.
+3. Die große Lebensphase (Mahadasha) — welcher Planet regiert, seit wann und \
+bis wann, was das Thema dieser Jahre ist. Direkt nach der Positionstabelle \
+zeigt das PDF eine Grafik: oberer Balken = alle Mahadashas des Lebens, \
+unterer Balken = die Antardashas der laufenden Mahadasha, ein schwarzer \
+Pfeil markiert heute — erkläre in 1-2 Sätzen, wie man sie liest.
+4. Die aktuelle Unterperiode (Antardasha) — wie sie die große Phase färbt.
+5. Chancen und Herausforderungen dieser Zeit.
+6. Lebensbereiche — kurze Unterabschnitte (### ) zu Beruf und Finanzen, \
+Beziehungen, Wohlbefinden; nur soweit die Deutung etwas dazu hergibt.
+7. Empfehlungen — nummerierte Liste konkreter Handlungen, NUR aus der \
+mitgelieferten Empfehlung (Upay) abgeleitet."""
+
+
+def _report_format_instructions(sections: str) -> str:
+    return f"""Erstelle daraus eine persönliche, gut lesbare und inhaltlich reiche \
+Auswertung von ca. 900-1300 Wörtern. Formatiere die gesamte Auswertung als Markdown. \
+Der Text erscheint 1:1 in einem bezahlten, gestalteten PDF-Bericht — schreibe ALLES \
+(auch Überschriften und Tabellen) konsequent in der Zielsprache, ohne englische \
+oder deutsche Einsprengsel. Verwende KEINE Emojis.
+
+Aufbau:
+- Genau EINE Hauptüberschrift "# " ganz am Anfang — ein persönlicher, \
+ansprechender Titel (max. 8 Wörter); sie wird auf das Deckblatt gedruckt.
+- Alle weiteren Abschnitte mit "## " (Unterabschnitte "### "), in dieser Reihenfolge:
+{sections}
+
+Positionstabelle: kompakte Markdown-Tabelle mit den Spalten Symbol, Planet, \
+Zeichen, Grad, Haus. In die Spalte Symbol kommt EXAKT das Symbol aus den \
+Planetenpositionen oben (☉ ☽ ♂ ☿ ♃ ♀ ♄ ☊ ☋ — diese Symbole erscheinen auch \
+in der Grafik des PDFs, die Tabelle dient als Legende). Andere Sonderzeichen \
+nicht verwenden. Planeten- und Sternzeichennamen in die Zielsprache übersetzen."""
 
 
 def _format_highlight_block(block: dict) -> str:
@@ -496,15 +555,14 @@ Anspruchsvolle Fenster:
 {worst}
 
 Direkt nach deinem Text folgt im PDF eine visuelle Kalendertabelle: 30 Tage × \
-2-Stunden-Blöcke, Zellen mit Planeten-Kürzeln ({_PLANET_ABBR_LEGEND}). Farben: \
-grün=günstig, rot=Vorsicht, gelb=gemischt, grau=neutraler Grundton; fett mit \
-goldener Umrandung=aktiver Transit-Treffer. Schreibe deshalb als LETZTEN \
-Abschnitt deiner Auswertung (mit eigener Überschrift in der Zielsprache):
+2-Stunden-Blöcke, Zellen mit denselben Planetensymbolen wie in deiner \
+Positionstabelle. Farben: grün=günstig, rot=Vorsicht, gelb=gemischt, \
+grau=neutraler Grundton; fett mit goldener Umrandung=aktiver Transit-Treffer; \
+Datum in Gold = Wochenende. Schreibe deshalb als LETZTEN Abschnitt deiner \
+Auswertung (mit eigener "## "-Überschrift in der Zielsprache):
 1. eine kurze Anleitung (2-3 Sätze), wie man die Kalendertabelle liest — \
-erkläre die Farben in der Zielsprache und liste die Kürzel-Zuordnung auf. \
-WICHTIG: Die Kürzel in der Tabelle sind lateinisch und ändern sich nicht — \
-zitiere sie EXAKT so (Su, Mo, Ma, Me, Ju, Ve, Sa, Ra, Ke) und übersetze nur \
-die Planetennamen dahinter (z.B. "Su = Солнце" in einer russischen Auswertung).
+erkläre die Farben in der Zielsprache und verweise für die Symbole auf die \
+Positionstabelle (keine eigene Symbol-Liste nötig).
 2. eine konkrete Zusammenfassung der oben gelisteten günstigen und \
 anspruchsvollen Zeitfenster mit Datum und Uhrzeit — nutze NUR diese \
 Highlights, erfinde keine zusätzlichen Zeitfenster. Formatiere die \
@@ -524,10 +582,7 @@ def generate_interpretation(
         "Keine spezifischen Lal-Kitab-Befunde für diese Karte gefunden."
     )
 
-    positions_text = "\n".join(
-        f"- {name}: {data['sign']} (Haus {data.get('house', '?')})"
-        for name, data in houses.items()
-    )
+    positions_text = _report_positions_text(houses)
 
     rin_text = "\n".join(_format_rin_candidate(r) for r in rin_candidates or []) or (
         "Keine Rin-Kandidaten für diese Karte gefunden."
@@ -555,20 +610,11 @@ Lal-Kitab-Befunde:
 Rin-Kandidaten (niedrige Konfidenz, siehe Systemanweisung):
 {rin_text}
 
-Erstelle daraus eine persönliche, gut lesbare Auswertung von ca. 400-600 Wörtern, \
-gegliedert in kurze Abschnitte mit Überschriften. Formatiere die gesamte \
-Auswertung als Markdown. Der Text erscheint 1:1 in einem bezahlten PDF-Bericht — \
-schreibe ALLES (auch Überschriften und Tabellen) konsequent in der Zielsprache, \
-ohne englische oder deutsche Einsprengsel. Verwende KEINE Emojis und keine \
-astrologischen Sonderzeichen (☿, ♃ usw.) — die PDF-Schrift kann sie nicht \
-darstellen. Beginne nach der Hauptüberschrift mit \
-einer kompakten Markdown-Tabelle der Planetenpositionen (Spalten: Planet, \
-Zeichen, Haus) — übersetze dabei auch die Planeten- und Sternzeichennamen in die \
-Zielsprache.{_calendar_section(calendar_highlights)}"""
+{_report_format_instructions(_LAL_KITAB_SECTIONS)}{_calendar_section(calendar_highlights)}"""
 
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
-        max_tokens=5000,
+        max_tokens=7000,
         system=_with_extra_instructions(SYSTEM_PROMPT),
         messages=[{"role": "user", "content": user_message}],
     )
@@ -763,10 +809,7 @@ def generate_jyotish_interpretation(
     Voller bezahlter Bericht (Jyotish-Pfad) — Pendant zu
     generate_interpretation() für Lal Kitab.
     """
-    positions_text = "\n".join(
-        f"- {name}: {data['sign']} (Haus {data.get('house', '?')})"
-        for name, data in houses.items()
-    )
+    positions_text = _report_positions_text(houses)
     effect_text = _format_dasha_effect(effect) if effect else (
         "Keine Deutung für diese Maha-/Antardasha-Kombination gefunden."
     )
@@ -787,20 +830,11 @@ Aktuelle Zeitperioden:
 Deutung für diese Maha-/Antardasha-Kombination:
 {effect_text}
 
-Erstelle daraus eine persönliche, gut lesbare Auswertung von ca. 400-600 Wörtern, \
-gegliedert in kurze Abschnitte mit Überschriften. Formatiere die gesamte \
-Auswertung als Markdown. Der Text erscheint 1:1 in einem bezahlten PDF-Bericht — \
-schreibe ALLES (auch Überschriften und Tabellen) konsequent in der Zielsprache, \
-ohne englische oder deutsche Einsprengsel. Verwende KEINE Emojis und keine \
-astrologischen Sonderzeichen (☿, ♃ usw.) — die PDF-Schrift kann sie nicht \
-darstellen. Beginne nach der Hauptüberschrift mit \
-einer kompakten Markdown-Tabelle der Planetenpositionen (Spalten: Planet, \
-Zeichen, Haus) — übersetze dabei auch die Planeten- und Sternzeichennamen in die \
-Zielsprache.{_dasha_month_section(month_segments)}"""
+{_report_format_instructions(_JYOTISH_SECTIONS)}{_dasha_month_section(month_segments)}"""
 
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
-        max_tokens=5000,
+        max_tokens=7000,
         system=_with_extra_instructions(JYOTISH_SYSTEM_PROMPT),
         messages=[{"role": "user", "content": user_message}],
     )

@@ -1,110 +1,43 @@
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<style>
-    @page {
-        size: A4;
-        margin: 2.5cm 2cm;
-        @bottom-center {
-            content: "Lal Kitab — " counter(page) " / " counter(pages);
-            font-size: 9px;
-            color: #999;
-        }
-    }
-    body {
-        font-family: 'Georgia', serif;
-        color: #2b2320;
-        line-height: 1.6;
-        font-size: 13px;
-    }
-    /* Заголовки приходят из Markdown-текста Claude (на языке клиента) */
-    h1 {
-        font-size: 24px;
-        color: #6b3f1d;
-        border-bottom: 2px solid #c9963f;
-        padding-bottom: 10px;
-    }
-    h2 {
-        font-size: 17px;
-        color: #6b3f1d;
-        margin-top: 28px;
-    }
-    h3 { font-size: 14px; color: #6b3f1d; margin-top: 20px; }
-    hr { border: none; border-top: 1px solid #e5ddd0; margin: 18px 0; }
-    .meta {
-        font-size: 12px;
-        color: #666;
-        margin-bottom: 20px;
-    }
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 12px 0 20px 0;
-        font-size: 12px;
-    }
-    th, td {
-        text-align: left;
-        padding: 6px 10px;
-        border-bottom: 1px solid #e5ddd0;
-    }
-    th {
-        background: #f7f1e6;
-        color: #6b3f1d;
-    }
-    blockquote {
-        margin: 10px 0;
-        padding: 8px 14px;
-        border-left: 3px solid #c9963f;
-        background: #faf6ee;
-    }
-    /* Verhindert verwaiste Listenmarker: ein <li> darf nicht so über die
-       Seite brechen, dass nur der Punkt auf der einen und der Text auf
-       der nächsten Seite landet (beobachtet bei den Kalender-Highlight-
-       Listen aus Claudes Markdown). */
-    ul, ol { page-break-inside: avoid; }
-    li { page-break-inside: avoid; }
+{% extends "report_base.html" %}
 
+{% block extra_css %}
     /* --- Календарная сетка на 30 дней (2-часовые блоки) --- */
     .calendar-section { page-break-before: always; }
     table.calendar {
         table-layout: fixed;
-        font-size: 7px;
-        margin-top: 8px;
+        font-size: 8pt;
+        margin-top: 0;
+        page-break-inside: auto;
     }
     table.calendar th, table.calendar td {
         text-align: center;
-        padding: 3px 1px;
-        border: 0.5pt solid #e5ddd0;
+        padding: 2.2pt 0;
+        border: 0.6pt solid #fdfaf3;
+        font-family: 'DejaVu Sans', sans-serif;
+        letter-spacing: 0;
+    }
+    table.calendar th {
+        background: #1c1934;
+        color: #e9dcbc;
+        font-size: 6.5pt;
     }
     table.calendar th.day {
         text-align: right;
-        padding-right: 4px;
-        width: 34px;
-        background: #f7f1e6;
+        padding-right: 5pt;
+        width: 38pt;
+        font-family: 'EB Garamond', 'DejaVu Serif', serif;
+        font-size: 8.5pt;
     }
-    td.positive { background: #ddefd5; color: #2d5a27; }
-    td.caution  { background: #f6d9d5; color: #7a1f1a; }
-    td.mixed    { background: #f8eecb; color: #7a5c1a; }
-    td.neutral  { background: #f2efe9; color: #8a8378; }
-    td.transit  { font-weight: bold; border: 1pt solid #c9963f; }
+    table.calendar tr.weekend th.day { color: #c9a24a; }
+    table.calendar tr:nth-child(even) td { background: inherit; }
+    td.positive { background: #d4e8c9 !important; color: #2d5a27; }
+    td.caution  { background: #f1cfc9 !important; color: #7a1f1a; }
+    td.mixed    { background: #f5e6bd !important; color: #7a5c1a; }
+    td.neutral  { background: #efebe3 !important; color: #8a8378; }
+    td.transit  { font-weight: bold; box-shadow: inset 0 0 0 1.2pt #b08a3a; }
+{% endblock %}
 
-    .disclaimer {
-        margin-top: 40px;
-        font-size: 9px;
-        color: #999;
-        border-top: 1px solid #e5ddd0;
-        padding-top: 10px;
-    }
-</style>
-</head>
-<body>
-    <div class="meta">
-        {{ birth_data.get('date') }} · {{ birth_data.get('time') }} · {{ birth_data.get('place') }}
-    </div>
-
-    <div class="interpretation">{{ interpretation_html }}</div>
-
+{% block appendix %}
     {% if calendar %}
     <div class="calendar-section">
         <table class="calendar">
@@ -115,14 +48,12 @@
                 {% endfor %}
             </tr>
             {% for day in calendar %}
-            <tr>
+            <tr class="{{ 'weekend' if day.date.weekday() >= 5 }}">
                 <th class="day">{{ day.date.strftime('%d.%m') }}</th>
                 {% for block in day.blocks %}
                 {% set content = block.content %}
                 {% if content %}
-                <td class="{{ content.rule.severity or 'neutral' }}{{ ' transit' if content.source == 'transit' }}">
-                    {{ planet_abbr.get(content.planet, content.planet[:2]) }}
-                </td>
+                <td class="{{ content.rule.severity or 'neutral' }}{{ ' transit' if content.source == 'transit' }}">{{ planet_abbr.get(content.planet, content.planet[:2]) }}</td>
                 {% else %}
                 <td class="neutral"></td>
                 {% endif %}
@@ -132,11 +63,4 @@
         </table>
     </div>
     {% endif %}
-
-    <div class="disclaimer">
-        Diese Auswertung dient der Unterhaltung und Selbstreflexion und ersetzt
-        keine medizinische, rechtliche oder finanzielle Beratung. /
-        This report is for entertainment and self-reflection purposes only.
-    </div>
-</body>
-</html>
+{% endblock %}

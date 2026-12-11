@@ -7,6 +7,9 @@ FROM python:3.11-slim
 #   WeasyPrint (PDF-Rendering aus HTML/CSS).
 # - fonts-liberation: Basis-Schriftarten, damit der PDF-Bericht nicht mit
 #   Ersatzglyphen/Kästchen gerendert wird.
+# - fonts-ebgaramond: Textschrift des PDF-Berichts (Latein + Kyrillisch).
+# - fonts-dejavu-core: Planetensymbole (☉ ☽ ♂ …) in Karte/Kalender/Zeitstrahl
+#   und Fallback für alles, was EB Garamond nicht abdeckt.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpango-1.0-0 \
@@ -16,6 +19,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libffi-dev \
     shared-mime-info \
     fonts-liberation \
+    fonts-ebgaramond \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

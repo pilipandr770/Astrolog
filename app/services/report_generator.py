@@ -277,6 +277,11 @@ def _generate_and_send_jyotish(phone: str, state: dict) -> bool:
             },
             interpretation,
             segments=segments,
+            houses=chart["houses"],
+            mahadashas=dasha.compute_mahadasha_sequence(moon_longitude, birth_date),
+            antardashas=dasha.compute_antardasha_sequence(mahadasha),
+            birth_date=birth_date,
+            today=report_start,
         )
 
         messaging.send_document(

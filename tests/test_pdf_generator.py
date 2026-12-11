@@ -102,3 +102,42 @@ def test_generate_jyotish_report_pdf_without_segments(tmp_path):
         "## Nur Text\n\nOhne Zeitplan.",
     )
     assert os.path.getsize(output) > 500
+
+
+def test_split_title_moves_first_h1_to_cover():
+    title, rest = pdf_generator.split_title(MARKDOWN_TEXT)
+    assert title == "Твоя карта"
+    assert not rest.startswith("#")
+    assert "## Раздел" in rest
+
+
+def test_split_title_without_h1():
+    assert pdf_generator.split_title("## Nur H2\n\nText") == ("", "## Nur H2\n\nText")
+
+
+def test_insert_after_first_table():
+    html = "<p>a</p><table><tr><td>1</td></tr></table><p>b</p><table></table>"
+    result = pdf_generator.insert_after_first_table(html, "<figure>X</figure>")
+    assert result == "<p>a</p><table><tr><td>1</td></tr></table><figure>X</figure><p>b</p><table></table>"
+    assert pdf_generator.insert_after_first_table("<p>a</p>", "<i/>") == "<i/><p>a</p>"
+
+
+def test_generate_jyotish_report_pdf_with_chart_and_timeline(tmp_path):
+    from app.services import dasha
+
+    birth = date(1995, 5, 7)
+    today = date(2026, 7, 12)
+    current = dasha.compute_current_dasha(120.0, birth, today)["mahadasha"]
+    output = str(tmp_path / "jyotish_full.pdf")
+    pdf_generator.generate_jyotish_report_pdf(
+        output,
+        {"date": "07.05.1995", "time": "14:30", "place": "Kyiv, Україна"},
+        MARKDOWN_TEXT,
+        segments=_fake_segments(),
+        houses={"Sun": {"sign_index": 0, "degree": 23.4, "house": 12}},
+        mahadashas=dasha.compute_mahadasha_sequence(120.0, birth),
+        antardashas=dasha.compute_antardasha_sequence(current),
+        birth_date=birth,
+        today=today,
+    )
+    assert os.path.getsize(output) > 1000
