@@ -1,0 +1,15 @@
+{% extends "admin_base.html" %}
+{% block title %}Verbindungen{% endblock %}
+{% block content %}
+<h1>Verbindungen</h1>
+<div class="choice-grid">
+  <a class="card choice" href="{{ url_for('admin.connect_whatsapp') }}">
+    <h2>WhatsApp</h2>
+    <p>Nummer per QR-Code verbinden oder wechseln.</p>
+  </a>
+  <a class="card choice" href="{{ url_for('admin.connect_telegram') }}">
+    <h2>Telegram</h2>
+    <p>Status des Bots prüfen, Link für Kunden, Webhook.</p>
+  </a>
+</div>
+{% endblock %}

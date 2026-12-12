@@ -1,6 +1,6 @@
 import logging
 
-from flask import Flask
+from flask import Flask, redirect
 from app.db import init_db
 from app.routes.webhook import webhook_bp
 from app.routes.telegram_webhook import telegram_webhook_bp
@@ -34,6 +34,13 @@ def create_app():
     @app.route("/health")
     def health():
         return {"status": "ok"}
+
+    # Die Domain teilt sich der Bot mit der Admin-Oberfläche (Traefik leitet
+    # /admin an den admin-Dienst) — so führt die nackte Adresse, z.B. der
+    # "Öffnen"-Knopf im Hostinger-Panel, direkt zum Login.
+    @app.route("/")
+    def index():
+        return redirect("/admin/")
 
     return app
 

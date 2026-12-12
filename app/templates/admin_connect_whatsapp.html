@@ -1,0 +1,78 @@
+{% extends "admin_base.html" %}
+{% block title %}WhatsApp{% endblock %}
+{% block content %}
+<h1>WhatsApp verbinden</h1>
+
+<div class="card">
+  {% if state == "open" %}
+    <p class="success"><strong>Verbunden.</strong> Der Bot empfängt Nachrichten über die Instanz „{{ instance }}“.</p>
+    <p>Um die Nummer zu wechseln, zuerst trennen und dann den neuen QR-Code scannen.</p>
+    <form method="post" action="{{ url_for('admin.connect_whatsapp_logout') }}"
+          onsubmit="return confirm('WhatsApp-Nummer wirklich trennen? Bis zum erneuten Verbinden antwortet der Bot dort nicht.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="danger">Nummer trennen</button>
+    </form>
+  {% elif state is none %}
+    <p class="error">Evolution API ist gerade nicht erreichbar. Bitte die Seite später neu laden.</p>
+  {% else %}
+    <p class="error"><strong>Nicht verbunden.</strong></p>
+    <ol>
+      <li>„QR-Code anzeigen“ anklicken.</li>
+      <li>Am Handy: WhatsApp → Verknüpfte Geräte → Gerät hinzufügen.</li>
+      <li>Den Code vom Bildschirm scannen.</li>
+    </ol>
+    <button id="show-qr" type="button">QR-Code anzeigen</button>
+    <p id="qr-status" aria-live="polite"></p>
+    <img id="qr" alt="WhatsApp QR-Code" hidden style="max-width: 280px; width: 100%;">
+  {% endif %}
+</div>
+
+{% if evolution_manager_url %}
+<p><a href="{{ evolution_manager_url }}" target="_blank" rel="noopener">Erweiterte Einstellungen im Evolution Manager</a></p>
+{% endif %}
+
+{% if state not in ("open", none) %}
+<script>
+  const button = document.getElementById("show-qr");
+  const image = document.getElementById("qr");
+  const status = document.getElementById("qr-status");
+  let attempts = 0;
+
+  async function poll() {
+    attempts += 1;
+    let data = null;
+    try {
+      const response = await fetch({{ url_for('admin.connect_whatsapp_qr')|tojson }}, {
+        method: "POST",
+        headers: { "X-CSRF-Token": {{ csrf_token()|tojson }} },
+      });
+      data = await response.json();
+    } catch (error) {
+      // Abgelaufene Sitzung oder Netzfehler: unten als "kein Code" behandelt.
+    }
+    if (data && data.state === "open") { location.reload(); return; }
+    if (data && data.qr) {
+      image.src = data.qr;
+      image.hidden = false;
+      status.textContent = "Jetzt mit dem Handy scannen. Der Code erneuert sich automatisch.";
+    } else if (image.hidden) {
+      status.textContent = "Warte auf den QR-Code …";
+    }
+    if (attempts < 36) {
+      setTimeout(poll, 5000);
+    } else {
+      image.hidden = true;
+      status.textContent = "Zeit abgelaufen. Bitte erneut anklicken.";
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener("click", () => {
+    attempts = 0;
+    button.disabled = true;
+    status.textContent = "Warte auf den QR-Code …";
+    poll();
+  });
+</script>
+{% endif %}
+{% endblock %}

@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Admin{% endblock %} — Lal Kitab Bot</title>
 <style>
   body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #f7f5f2; color: #2b2320; margin: 0; }
@@ -22,6 +23,14 @@
   input[type=password] { padding: .6rem; border-radius: 6px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; margin-bottom: 1rem; }
   .error { color: #b91c1c; }
   .success { color: #15803d; }
+  button.danger { background: #b91c1c; }
+  button:disabled { opacity: .5; cursor: default; }
+  .choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; }
+  .choice { color: inherit; text-decoration: none; margin: 0; }
+  .choice:hover { box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+  .choice h2 { margin-top: 0; color: #6b46c1; }
+  td { word-break: break-word; }
+  @media (max-width: 600px) { header { flex-direction: column; gap: .5rem; } header a { margin: 0 .6rem; } }
 </style>
 </head>
 <body>
@@ -30,12 +39,16 @@
   <strong>Lal Kitab Bot — Admin</strong>
   <nav>
     <a href="{{ url_for('admin.dashboard') }}">Übersicht</a>
+    <a href="{{ url_for('admin.connect') }}">Verbindungen</a>
     <a href="{{ url_for('admin.instructions') }}">Anweisungen</a>
     <a href="{{ url_for('admin.logout') }}">Abmelden</a>
   </nav>
 </header>
 {% endif %}
 <main>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<p class="{{ category }}">{{ message }}</p>
+{% endfor %}
 {% block content %}{% endblock %}
 </main>
 </body>

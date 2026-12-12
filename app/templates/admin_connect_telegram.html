@@ -1,0 +1,32 @@
+{% extends "admin_base.html" %}
+{% block title %}Telegram{% endblock %}
+{% block content %}
+<h1>Telegram verbinden</h1>
+
+<div class="card">
+  {% if not has_token %}
+    <p class="error"><strong>Kein Bot-Token.</strong></p>
+    <p>Bot bei @BotFather anlegen, den Token als TELEGRAM_BOT_TOKEN in die .env eintragen und die Container neu erstellen.</p>
+  {% elif bot is none %}
+    <p class="error">Telegram ist nicht erreichbar oder der Token ist ungültig.</p>
+  {% else %}
+    {% if connected %}
+      <p class="success"><strong>Verbunden.</strong> Der Bot empfängt Nachrichten.</p>
+    {% else %}
+      <p class="error"><strong>Kein Webhook gesetzt.</strong> Der Bot empfängt noch keine Nachrichten.</p>
+    {% endif %}
+    <p>Link für Kunden:
+      <a href="https://t.me/{{ bot.username }}" target="_blank" rel="noopener">https://t.me/{{ bot.username }}</a></p>
+    <table>
+      <tr><th>Webhook</th><td>{{ webhook.url or "—" }}</td></tr>
+      <tr><th>Wartende Nachrichten</th><td>{{ webhook.pending_update_count or 0 }}</td></tr>
+      <tr><th>Letzter Fehler</th><td>{{ webhook.last_error_message or "keiner" }}</td></tr>
+    </table>
+    <br>
+    <form method="post" action="{{ url_for('admin.connect_telegram_webhook') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">{% if connected %}Webhook neu setzen{% else %}Telegram verbinden{% endif %}</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

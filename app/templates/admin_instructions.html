@@ -10,6 +10,7 @@
   </p>
   {% if saved %}<p class="success">Gespeichert.</p>{% endif %}
   <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <textarea name="instructions" placeholder="z.B. 'Erwähne am Ende immer, dass Berichte auch auf Englisch verfügbar sind.'">{{ current }}</textarea>
     <br><br>
     <button type="submit">Speichern</button>

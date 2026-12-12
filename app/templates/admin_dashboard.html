@@ -46,12 +46,8 @@
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;">WhatsApp-Nummer verbinden / wechseln</h2>
-  {% if evolution_manager_url %}
-  <p>Verwaltung der WhatsApp-Verbindung (QR-Code) läuft über den Evolution-API-Manager:</p>
-  <a class="btn" href="{{ evolution_manager_url }}" target="_blank" rel="noopener">Evolution Manager öffnen</a>
-  {% else %}
-  <p>EVOLUTION_MANAGER_URL ist nicht gesetzt — trag die URL deines Evolution-API-Manager-Interfaces in die .env ein.</p>
-  {% endif %}
+  <h2 style="margin-top:0;">Kanäle verbinden</h2>
+  <a class="btn" href="{{ url_for('admin.connect_whatsapp') }}">WhatsApp</a>
+  <a class="btn" href="{{ url_for('admin.connect_telegram') }}">Telegram</a>
 </div>
 {% endblock %}

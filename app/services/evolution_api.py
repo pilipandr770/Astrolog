@@ -198,3 +198,30 @@ def find_messages(remote_jid: str, limit: int = 50) -> list[dict]:
     response.raise_for_status()
     data = response.json()
     return (data.get("messages") or {}).get("records") or []
+
+
+def connection_state() -> str:
+    """Zustand der WhatsApp-Verbindung: "open", "connecting" oder "close"."""
+    url = f"{BASE_URL}/instance/connectionState/{INSTANCE}"
+    response = requests.get(url, headers=HEADERS, timeout=15)
+    response.raise_for_status()
+    return (response.json().get("instance") or {}).get("state") or "unknown"
+
+
+def get_qr_code() -> str | None:
+    """
+    Startet (falls nötig) den Verbindungsaufbau und liefert den QR-Code als
+    data:-URL — None, solange Evolution noch keinen erzeugt hat.
+    """
+    url = f"{BASE_URL}/instance/connect/{INSTANCE}"
+    response = requests.get(url, headers=HEADERS, timeout=20)
+    response.raise_for_status()
+    qr = response.json().get("base64")
+    return qr if qr and qr.startswith("data:image/") else None
+
+
+def logout_instance() -> None:
+    """Trennt die verbundene WhatsApp-Nummer (für einen Nummernwechsel)."""
+    url = f"{BASE_URL}/instance/logout/{INSTANCE}"
+    response = requests.delete(url, headers=HEADERS, timeout=20)
+    response.raise_for_status()

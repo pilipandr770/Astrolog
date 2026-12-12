@@ -37,9 +37,18 @@ services:
     # Vorab-Verbindungen über den SSH-Tunnel), bis zum Timeout.
     command: ["gunicorn", "--bind", "0.0.0.0:5001", "--workers", "1", "--worker-class", "gthread", "--threads", "4", "admin_app:app"]
     ports:
-      # NUR an localhost gebunden — von außerhalb des VPS nicht erreichbar.
-      # Zugriff via SSH-Tunnel: ssh -L 5001:localhost:5001 user@vps
+      # Direkt-Port nur an localhost (SSH-Tunnel:
+      # ssh -L 5001:localhost:5001 user@vps). Von außen geht es per HTTPS
+      # ausschließlich über Traefik, siehe labels.
       - "127.0.0.1:5001:5001"
+    # Gleiche Domain wie der Bot: /admin landet hier, alles andere beim Bot
+    # (Traefik bevorzugt die längere, also genauere Regel).
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.astrolog-admin.entrypoints=websecure"
+      - "traefik.http.routers.astrolog-admin.rule=Host(`astrolog-bot.srv1425385.hstgr.cloud`) && PathPrefix(`/admin`)"
+      - "traefik.http.routers.astrolog-admin.tls.certresolver=letsencrypt"
+      - "traefik.http.services.astrolog-admin.loadbalancer.server.port=5001"
     volumes:
       - ./data:/app/data
     networks:

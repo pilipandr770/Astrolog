@@ -104,3 +104,17 @@ def set_webhook(url: str) -> dict:
     response = requests.post(f"{BASE_URL}/setWebhook", json={"url": url}, timeout=20)
     response.raise_for_status()
     return response.json()
+
+
+def get_me() -> dict:
+    """Stammdaten des Bots (u.a. username)."""
+    response = requests.get(f"{BASE_URL}/getMe", timeout=15)
+    response.raise_for_status()
+    return response.json().get("result") or {}
+
+
+def get_webhook_info() -> dict:
+    """Aktuell registrierter Webhook inkl. Warteschlange und letztem Fehler."""
+    response = requests.get(f"{BASE_URL}/getWebhookInfo", timeout=15)
+    response.raise_for_status()
+    return response.json().get("result") or {}
