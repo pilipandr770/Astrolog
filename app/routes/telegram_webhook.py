@@ -8,6 +8,7 @@
 import logging
 
 from flask import Blueprint, request, jsonify
+from app import webhook_auth
 from app.services import telegram_api, dialog_manager
 
 logger = logging.getLogger(__name__)
@@ -17,6 +18,10 @@ telegram_webhook_bp = Blueprint("telegram_webhook", __name__)
 
 @telegram_webhook_bp.route("/webhook/telegram", methods=["POST"])
 def telegram_webhook():
+    if not webhook_auth.is_valid("telegram", request.headers.get(webhook_auth.TELEGRAM_HEADER)):
+        logger.warning("Telegram-Webhook ohne gültiges Geheimnis abgewiesen (%s)", request.remote_addr)
+        return jsonify({"status": "forbidden"}), 403
+
     payload = request.get_json(silent=True) or {}
 
     message = telegram_api.extract_incoming_message(payload)

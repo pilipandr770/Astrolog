@@ -8,6 +8,7 @@ import base64
 import logging
 
 import requests
+from app import webhook_auth
 from app.config import Config
 
 logger = logging.getLogger(__name__)
@@ -244,6 +245,7 @@ def set_webhook(url: str) -> None:
     payload = {"webhook": {
         "enabled": True,
         "url": url,
+        "headers": {webhook_auth.EVOLUTION_HEADER: webhook_auth.secret("evolution")},
         "byEvents": False,
         "base64": False,
         "events": ["MESSAGES_UPSERT", "CONNECTION_UPDATE"],

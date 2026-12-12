@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 from flask import Flask
 
+from app import webhook_auth
 from app.routes.telegram_webhook import telegram_webhook_bp
 
 
@@ -16,6 +17,7 @@ def client():
     app.register_blueprint(telegram_webhook_bp)
     app.config.update(TESTING=True)
     with app.test_client() as c:
+        c.environ_base["HTTP_" + webhook_auth.TELEGRAM_HEADER.upper().replace("-", "_")] = webhook_auth.secret("telegram")
         yield c
 
 
@@ -48,3 +50,12 @@ def test_unparseable_update_returns_ignored(client):
 def test_malformed_body_does_not_crash(client):
     resp = client.post("/webhook/telegram", data="not json", content_type="text/plain")
     assert resp.status_code == 200
+
+
+@pytest.mark.parametrize("sent", ["", "falsch"])
+def test_request_without_valid_secret_is_rejected(client, sent):
+    with patch("app.routes.telegram_webhook.dialog_manager.handle_message") as mock_handle:
+        resp = client.post("/webhook/telegram", json={"message": {}}, headers={webhook_auth.TELEGRAM_HEADER: sent})
+
+    assert resp.status_code == 403
+    mock_handle.assert_not_called()

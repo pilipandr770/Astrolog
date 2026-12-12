@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 from flask import Flask
 
+from app import webhook_auth
 from app.routes.webhook import webhook_bp
 
 
@@ -20,6 +21,7 @@ def client():
     app.register_blueprint(webhook_bp)
     app.config.update(TESTING=True)
     with app.test_client() as c:
+        c.environ_base["HTTP_" + webhook_auth.EVOLUTION_HEADER.upper().replace("-", "_")] = webhook_auth.secret("evolution")
         yield c
 
 
@@ -99,3 +101,12 @@ def test_unparseable_payload_returns_ignored(client):
 def test_malformed_body_does_not_crash(client):
     resp = client.post("/webhook/evolution", data="not json", content_type="text/plain")
     assert resp.status_code == 200
+
+
+@pytest.mark.parametrize("sent", ["", "falsch"])
+def test_request_without_valid_secret_is_rejected(client, sent):
+    with patch("app.routes.webhook.dialog_manager.handle_message") as mock_handle:
+        resp = client.post("/webhook/evolution", json={"message": {}}, headers={webhook_auth.EVOLUTION_HEADER: sent})
+
+    assert resp.status_code == 403
+    mock_handle.assert_not_called()

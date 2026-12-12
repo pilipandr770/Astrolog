@@ -12,6 +12,7 @@
 import logging
 
 from flask import Blueprint, request, jsonify
+from app import webhook_auth
 from app.services import evolution_api, dialog_manager, catchup
 
 logger = logging.getLogger(__name__)
@@ -27,6 +28,10 @@ _CONNECTION_UPDATE_EVENTS = {"connection.update", "CONNECTION_UPDATE"}
 
 @webhook_bp.route("/webhook/evolution", methods=["POST"])
 def evolution_webhook():
+    if not webhook_auth.is_valid("evolution", request.headers.get(webhook_auth.EVOLUTION_HEADER)):
+        logger.warning("Evolution-Webhook ohne gültiges Geheimnis abgewiesen (%s)", request.remote_addr)
+        return jsonify({"status": "forbidden"}), 403
+
     payload = request.get_json(silent=True) or {}
     event = payload.get("event")
 

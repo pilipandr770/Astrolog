@@ -44,4 +44,9 @@ def get_payment_status(session_id: str) -> str:
 
 
 def verify_webhook(payload: bytes, sig_header: str):
+    # Mit leerem Geheimnis könnte jeder eine "gültige" Signatur berechnen und
+    # sich selbst als bezahlt markieren. Ohne Geheimnis gibt es keinen Webhook —
+    # die Zahlungen laufen dann allein über payment_poller.py.
+    if not Config.STRIPE_WEBHOOK_SECRET:
+        raise ValueError("Stripe-Webhook ist nicht konfiguriert")
     return stripe.Webhook.construct_event(payload, sig_header, Config.STRIPE_WEBHOOK_SECRET)

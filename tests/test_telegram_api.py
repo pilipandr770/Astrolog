@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from unittest.mock import MagicMock, patch
 
+from app import webhook_auth
 from app.services import telegram_api
 
 
@@ -120,4 +121,7 @@ def test_set_webhook_posts_url():
 
     assert result == {"ok": True, "result": True}
     mock_post.assert_called_once()
-    assert mock_post.call_args.kwargs["json"] == {"url": "https://example.com/webhook/telegram"}
+    assert mock_post.call_args.kwargs["json"] == {
+        "url": "https://example.com/webhook/telegram",
+        "secret_token": webhook_auth.secret("telegram"),
+    }

@@ -9,6 +9,7 @@ einen eigenen, unabhängigen conversation_state-Datensatz.
 import logging
 
 import requests
+from app import webhook_auth
 from app.config import Config
 from app.services.evolution_api import _split_text
 
@@ -101,7 +102,8 @@ def extract_incoming_message(update: dict) -> dict | None:
 
 
 def set_webhook(url: str) -> dict:
-    response = requests.post(f"{BASE_URL}/setWebhook", json={"url": url}, timeout=20)
+    payload = {"url": url, "secret_token": webhook_auth.secret("telegram")}
+    response = requests.post(f"{BASE_URL}/setWebhook", json=payload, timeout=20)
     response.raise_for_status()
     return response.json()
 
