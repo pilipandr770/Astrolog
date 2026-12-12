@@ -96,10 +96,11 @@ def test_check_missed_messages_only_scans_pending_chats():
     ]
 
     with patch.object(catchup.evolution_api, "find_chats", return_value=chats), \
+         patch.object(catchup.settings, "get_setting", return_value="0"), \
          patch.object(catchup, "_catch_up_chat") as mock_catch_up:
         catchup.check_missed_messages()
 
-    mock_catch_up.assert_called_once_with("491234567@s.whatsapp.net")
+    mock_catch_up.assert_called_once_with("491234567@s.whatsapp.net", 0)
 
 
 def test_check_missed_messages_handles_find_chats_failure_gracefully():
@@ -130,3 +131,15 @@ def test_run_after_reconnect_respects_cooldown():
 
     assert first_call_count == 1
     assert mock_thread.call_count == 1  # zweiter Aufruf wurde durch Cooldown blockiert
+
+
+def test_catch_up_chat_ignores_history_from_before_the_current_link():
+    records = [_incoming_record("OLD", 100), _incoming_record("NEW", 300)]
+
+    with patch.object(catchup.evolution_api, "find_messages", return_value=records), \
+         patch.object(catchup.conversation_state, "get_or_create", return_value={"last_processed_message_ts": 0}), \
+         patch.object(catchup.dialog_manager, "handle_message") as mock_handle:
+        catchup._catch_up_chat("491234567@s.whatsapp.net", not_before=200)
+
+    mock_handle.assert_called_once()
+    assert mock_handle.call_args[0][1]["message_id"] == "NEW"

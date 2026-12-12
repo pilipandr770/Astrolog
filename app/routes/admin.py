@@ -20,7 +20,7 @@ from flask import (
 
 from app.config import Config
 from app.models import conversation_state, settings
-from app.services import evolution_api, telegram_api
+from app.services import catchup, evolution_api, telegram_api
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 INSTRUCTIONS_KEY = "extra_claude_instructions"
 
 TELEGRAM_WEBHOOK_PATH = "/webhook/telegram"
+WHATSAPP_WEBHOOK_PATH = "/webhook/evolution"
 
 MAX_LOGIN_FAILURES = 5
 LOGIN_LOCK_SECONDS = 15 * 60
@@ -167,6 +168,33 @@ def connect_whatsapp():
     )
 
 
+def _ignore_messages_before_now() -> None:
+    settings.set_setting(catchup.NOT_BEFORE_KEY, str(int(time.time())))
+
+
+@admin_bp.route("/connect/whatsapp/setup", methods=["POST"])
+@login_required
+def connect_whatsapp_setup():
+    """Legt die Instanz an, falls sie fehlt, und setzt (immer) den Webhook."""
+    if not request.is_secure:
+        flash("Nur über die HTTPS-Adresse der Admin-Seite möglich.", "error")
+        return redirect(url_for("admin.connect_whatsapp"))
+    state = _whatsapp_state()
+    if state is None:
+        flash("Evolution API ist nicht erreichbar.", "error")
+        return redirect(url_for("admin.connect_whatsapp"))
+    try:
+        if state == "missing":
+            _ignore_messages_before_now()
+            evolution_api.create_instance()
+        evolution_api.set_webhook(f"https://{request.host}{WHATSAPP_WEBHOOK_PATH}")
+        flash("WhatsApp-Instanz ist eingerichtet.", "success")
+    except Exception as exc:
+        logger.warning("WhatsApp-Einrichtung fehlgeschlagen: %s", type(exc).__name__)
+        flash("Einrichtung fehlgeschlagen.", "error")
+    return redirect(url_for("admin.connect_whatsapp"))
+
+
 @admin_bp.route("/connect/whatsapp/qr", methods=["POST"])
 @login_required
 def connect_whatsapp_qr():
@@ -174,7 +202,7 @@ def connect_whatsapp_qr():
     state = _whatsapp_state()
     if state is None:
         return jsonify({"state": None, "qr": None}), 502
-    if state == "open":
+    if state in ("open", "missing"):
         return jsonify({"state": state, "qr": None})
     try:
         qr = evolution_api.get_qr_code()
@@ -189,6 +217,7 @@ def connect_whatsapp_qr():
 def connect_whatsapp_logout():
     try:
         evolution_api.logout_instance()
+        _ignore_messages_before_now()
         flash("WhatsApp-Nummer getrennt.", "success")
     except Exception as exc:
         logger.warning("WhatsApp-Trennen fehlgeschlagen: %s", type(exc).__name__)

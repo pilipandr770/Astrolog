@@ -18,10 +18,15 @@ import threading
 import time
 
 from app.config import Config
-from app.models import conversation_state
+from app.models import conversation_state, settings
 from app.services import dialog_manager, evolution_api
 
 logger = logging.getLogger(__name__)
+
+# Unix-Zeitstempel: ältere Nachrichten werden nie nachgeholt. Die Admin-Seite
+# setzt ihn beim Trennen bzw. Neu-Anlegen der Instanz — sonst würde der Bot
+# nach dem Verknüpfen alle offenen Chats aus der Handy-Historie anschreiben.
+NOT_BEFORE_KEY = "whatsapp_catchup_not_before"
 
 _last_run_at = 0.0
 _run_lock = threading.Lock()
@@ -45,7 +50,7 @@ def _chat_has_pending_message(chat: dict) -> bool:
     return not key.get("fromMe")
 
 
-def _catch_up_chat(remote_jid: str) -> None:
+def _catch_up_chat(remote_jid: str, not_before: int = 0) -> None:
     try:
         records = evolution_api.find_messages(remote_jid, limit=50)
     except Exception:
@@ -74,9 +79,11 @@ def _catch_up_chat(remote_jid: str) -> None:
             continue
 
         phone = message["phone"]
+        ts = message.get("timestamp") or 0
+        if not_before and int(ts) < not_before:
+            continue  # älter als die aktuelle Verknüpfung
         state = conversation_state.get_or_create(phone)
         last_ts = state.get("last_processed_message_ts") or 0
-        ts = message.get("timestamp") or 0
         if ts <= last_ts:
             continue  # bereits verarbeitet (live oder in einem früheren Sync-Lauf)
 
@@ -101,6 +108,7 @@ def check_missed_messages() -> None:
         logger.exception("Nachhol-Sync: Chat-Liste konnte nicht geladen werden")
         return
 
+    not_before = int(settings.get_setting(NOT_BEFORE_KEY, "0") or 0)
     checked = 0
     for chat in chats:
         remote_jid = chat.get("remoteJid") or ""
@@ -110,7 +118,7 @@ def check_missed_messages() -> None:
             continue
         checked += 1
         try:
-            _catch_up_chat(remote_jid)
+            _catch_up_chat(remote_jid, not_before)
         except Exception:
             logger.exception("Nachhol-Sync für %s fehlgeschlagen", remote_jid)
 

@@ -7,7 +7,8 @@ from unittest.mock import patch
 import pytest
 
 from app.config import Config
-from app.services import evolution_api, telegram_api
+from app.models import settings
+from app.services import catchup, evolution_api, telegram_api
 
 
 @pytest.fixture()
@@ -146,3 +147,33 @@ def test_telegram_webhook_is_set_for_current_https_host(client):
         post(client, "/admin/connect/telegram/webhook",
              headers={"X-Forwarded-Proto": "https"})
     set_webhook.assert_called_once_with("https://localhost/webhook/telegram")
+
+
+def _setup_whatsapp(client, state):
+    login(client)
+    with patch.object(evolution_api, "connection_state", return_value=state), \
+            patch.object(evolution_api, "create_instance") as create, \
+            patch.object(evolution_api, "set_webhook") as set_webhook:
+        post(client, "/admin/connect/whatsapp/setup", headers={"X-Forwarded-Proto": "https"})
+    set_webhook.assert_called_once_with("https://localhost/webhook/evolution")
+    return create
+
+
+def test_missing_instance_is_created_and_old_history_blocked(client):
+    create = _setup_whatsapp(client, "missing")
+    create.assert_called_once_with()
+    assert int(settings.get_setting(catchup.NOT_BEFORE_KEY, "0")) > 0
+
+
+def test_existing_instance_only_gets_its_webhook_reset(client):
+    create = _setup_whatsapp(client, "close")
+    create.assert_not_called()
+    assert settings.get_setting(catchup.NOT_BEFORE_KEY, "0") == "0"
+
+
+def test_whatsapp_page_offers_to_create_missing_instance(client):
+    login(client)
+    with patch.object(evolution_api, "connection_state", return_value="missing"):
+        body = client.get("/admin/connect/whatsapp").get_data(as_text=True)
+    assert "Instanz anlegen" in body
+    assert "show-qr" not in body

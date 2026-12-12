@@ -201,9 +201,14 @@ def find_messages(remote_jid: str, limit: int = 50) -> list[dict]:
 
 
 def connection_state() -> str:
-    """Zustand der WhatsApp-Verbindung: "open", "connecting" oder "close"."""
+    """
+    Zustand der WhatsApp-Verbindung: "open", "connecting", "close" — oder
+    "missing", wenn es die Instanz in Evolution (noch oder nicht mehr) gibt.
+    """
     url = f"{BASE_URL}/instance/connectionState/{INSTANCE}"
     response = requests.get(url, headers=HEADERS, timeout=15)
+    if response.status_code == 404:
+        return "missing"
     response.raise_for_status()
     return (response.json().get("instance") or {}).get("state") or "unknown"
 
@@ -224,4 +229,24 @@ def logout_instance() -> None:
     """Trennt die verbundene WhatsApp-Nummer (für einen Nummernwechsel)."""
     url = f"{BASE_URL}/instance/logout/{INSTANCE}"
     response = requests.delete(url, headers=HEADERS, timeout=20)
+    response.raise_for_status()
+
+
+def create_instance() -> None:
+    """Legt die Instanz an (braucht den globalen Evolution-API-Key)."""
+    payload = {"instanceName": INSTANCE, "integration": "WHATSAPP-BAILEYS", "qrcode": False}
+    response = requests.post(f"{BASE_URL}/instance/create", json=payload, headers=HEADERS, timeout=30)
+    response.raise_for_status()
+
+
+def set_webhook(url: str) -> None:
+    """Meldet Evolution, wohin eingehende Nachrichten und Verbindungswechsel gehen."""
+    payload = {"webhook": {
+        "enabled": True,
+        "url": url,
+        "byEvents": False,
+        "base64": False,
+        "events": ["MESSAGES_UPSERT", "CONNECTION_UPDATE"],
+    }}
+    response = requests.post(f"{BASE_URL}/webhook/set/{INSTANCE}", json=payload, headers=HEADERS, timeout=20)
     response.raise_for_status()

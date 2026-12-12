@@ -14,6 +14,14 @@
     </form>
   {% elif state is none %}
     <p class="error">Evolution API ist gerade nicht erreichbar. Bitte die Seite später neu laden.</p>
+  {% elif state == "missing" %}
+    <p class="error"><strong>Die Instanz „{{ instance }}“ gibt es in Evolution nicht.</strong></p>
+    <p>Sie wird samt Webhook neu angelegt. Danach erscheint hier der QR-Code. Nachrichten von vor der
+      neuen Verknüpfung beantwortet der Bot nicht.</p>
+    <form method="post" action="{{ url_for('admin.connect_whatsapp_setup') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">Instanz anlegen</button>
+    </form>
   {% else %}
     <p class="error"><strong>Nicht verbunden.</strong></p>
     <ol>
@@ -27,11 +35,18 @@
   {% endif %}
 </div>
 
+{% if state not in ("missing", none) %}
+<form method="post" action="{{ url_for('admin.connect_whatsapp_setup') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p>Kommen keine Nachrichten an? <button type="submit">Webhook neu setzen</button></p>
+</form>
+{% endif %}
+
 {% if evolution_manager_url %}
 <p><a href="{{ evolution_manager_url }}" target="_blank" rel="noopener">Erweiterte Einstellungen im Evolution Manager</a></p>
 {% endif %}
 
-{% if state not in ("open", none) %}
+{% if state not in ("open", "missing", none) %}
 <script>
   const button = document.getElementById("show-qr");
   const image = document.getElementById("qr");
