@@ -35,6 +35,9 @@ class Config:
 
     EPHE_PATH = os.getenv("EPHE_PATH", "./ephe")
 
+    # Interne API für Felix (felix.andrii-it.de) — ohne Token abgeschaltet.
+    FELIX_API_TOKEN = os.getenv("FELIX_API_TOKEN", "")
+
     STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
     STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "")
