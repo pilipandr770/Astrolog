@@ -7,6 +7,7 @@ sind alle Adressen abgeschaltet (404).
 POST /api/felix/check          Geburtsdaten + Ort prüfen (ohne Kosten)
 POST /api/felix/reports        Bericht in Auftrag geben (202, läuft 1-3 Minuten im Hintergrund)
 GET  /api/felix/reports/<ref>  Stand abfragen; bei "done" Text + PDF (Base64)
+DELETE /api/felix/reports/<ref>     Daten und PDF löschen
 POST /api/felix/reports/<ref>/ask   Rückfrage zum Bericht (Coach)
 """
 import base64
@@ -112,6 +113,17 @@ def get_report(ref: str):
     return jsonify({"status": "done", "interpretation": state["last_interpretation"],
                     "calendar_end_date": state.get("report_calendar_end_date"),
                     "place": state.get("birth_place"), "pdf_base64": base64.b64encode(pdf).decode()})
+
+
+@felix_api_bp.delete("/reports/<ref>")
+def delete_report(ref: str):
+    if ref in _BUSY:
+        return jsonify({"error": "Bericht wird gerade erstellt."}), 409
+    try:
+        felix_reports.erase(ref)
+    except Exception as exc:
+        return _error(exc)
+    return jsonify({"status": "deleted"})
 
 
 @felix_api_bp.post("/reports/<ref>/ask")

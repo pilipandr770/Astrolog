@@ -140,3 +140,28 @@ def test_ask_without_report_or_message(client):
     assert r.status_code == 422
     conversation_state.get_or_create(f"felix:{REF}")
     assert client.post(f"/api/felix/reports/{REF}/ask", json={"message": " "}).status_code == 422
+
+
+def test_erase_removes_state_and_pdf(client):
+    with patch.object(felix_reports.geocoding, "geocode_place", return_value=GEO), \
+         patch.object(felix_api.threading, "Thread", SyncThread), \
+         patch.object(felix_reports.claude_service, "generate_interpretation", return_value="# Bericht"):
+        client.post("/api/felix/reports", json=DATA)
+    assert os.path.exists(felix_reports.pdf_path(REF))
+    assert client.delete(f"/api/felix/reports/{REF}").json == {"status": "deleted"}
+    assert not os.path.exists(felix_reports.pdf_path(REF))
+    assert client.get(f"/api/felix/reports/{REF}").json["status"] == "unknown"
+    assert client.delete("/api/felix/reports/..x").status_code in (404, 422)
+
+
+def test_ask_language_follows_current_message(client):
+    conversation_state.get_or_create(f"felix:{REF}")
+    conversation_state.update(f"felix:{REF}", state="report_sent", last_interpretation="Bericht", astro_method="lal_kitab",
+                              birth_date="1990-05-15", birth_time="14:30", birth_lat=52.52, birth_lon=13.405,
+                              birth_tz="Europe/Berlin", birth_place="Berlin", language_sample="Hallo")
+    with patch.object(felix_reports.report_generator, "compute_today_snapshot", return_value=None), \
+         patch.object(felix_reports.claude_service, "generate_post_report_reply", return_value=("ok", False)) as reply:
+        client.post(f"/api/felix/reports/{REF}/ask", json={"message": "Расскажи подробнее про работу в этом месяце"})
+        client.post(f"/api/felix/reports/{REF}/ask", json={"message": "ok"})
+    assert reply.call_args_list[0][0][0]["language_sample"].startswith("Расскажи")
+    assert reply.call_args_list[1][0][0]["language_sample"] == "Hallo"

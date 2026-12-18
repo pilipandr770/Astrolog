@@ -150,7 +150,21 @@ def build(ref: str, data: dict) -> dict:
             "calendar_end_date": end.isoformat() if end else None, "place": meta["place"]}
 
 
-def ask(ref: str, message: str) -> str:
+def erase(ref: str) -> None:
+    """Löscht Geburtsdaten, Bericht und PDF zu dieser Referenz (Kundenwunsch oder Aufbewahrungsfrist)."""
+    key = key_for(ref)
+    from app.db import get_connection
+    conn = get_connection()
+    conn.execute("DELETE FROM conversations WHERE phone = ?", (key,))
+    conn.commit()
+    conn.close()
+    try:
+        os.remove(pdf_path(ref))
+    except FileNotFoundError:
+        pass
+
+
+def ask(ref: str, message: str, language_sample: str | None = None) -> str:
     """Coach-Antwort auf eine Rückfrage zum bereits erstellten Bericht."""
     key = key_for(ref)
     message = (message or "").strip()[:MAX_QUESTION]
@@ -160,6 +174,9 @@ def ask(ref: str, message: str) -> str:
     if state.get("state") != "report_sent" or not state.get("last_interpretation"):
         raise InputError("Zu dieser Referenz gibt es noch keinen Bericht.")
     history = json.loads(state.get("post_report_chat_history") or "[]")
+    # Die Sprache folgt der aktuellen Nachricht des Kunden; sehr kurze Texte ("ok") ändern sie nicht.
+    if len(message) >= 15:
+        state = dict(state, language_sample=message[:MAX_SAMPLE])
     now = _berlin_now()
     snap = dash = None
     if state.get("astro_method") == "jyotish":
