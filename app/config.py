@@ -41,7 +41,11 @@ class Config:
     STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
     STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "")
-    REPORT_PRICE_EUR = os.getenv("REPORT_PRICE_EUR", "9.90")
+    REPORT_PRICE_EUR = os.getenv("REPORT_PRICE_EUR", "9.99")
+
+    # Kleines, günstiges Modell für die Übersetzung der festen Bot-Texte in
+    # die Sprache des Kunden (app/services/translator.py).
+    TRANSLATE_MODEL = os.getenv("TRANSLATE_MODEL", "claude-haiku-4-5")
 
     # --- Admin-Oberfläche (app/routes/admin.py, admin_app.py) ---
     # Läuft als eigener Prozess auf einem separaten Port, der NICHT

@@ -23,10 +23,27 @@ from app.config import Config
 stripe.api_key = Config.STRIPE_SECRET_KEY
 
 
+def price_cents() -> int:
+    """REPORT_PRICE_EUR ("9.99" oder "9,99") in Cent — EINE Quelle für den
+    angezeigten und den berechneten Preis."""
+    return round(float(Config.REPORT_PRICE_EUR.replace(",", ".")) * 100)
+
+
 def create_checkout_session(phone: str, success_url: str, cancel_url: str) -> dict:
+    # Preis direkt aus REPORT_PRICE_EUR (price_data) statt einer festen Stripe-
+    # Price-ID: so stimmen Anzeige im Chat und Betrag in Stripe immer überein.
+    # Promotion-Codes (z.B. für Felix) legt der Betreiber im Stripe-Dashboard an.
     session = stripe.checkout.Session.create(
         mode="payment",
-        line_items=[{"price": Config.STRIPE_PRICE_ID, "quantity": 1}],
+        line_items=[{
+            "price_data": {
+                "currency": "eur",
+                "unit_amount": price_cents(),
+                "product_data": {"name": "Persönliche Horoskop-Auswertung (PDF + Monatskalender)"},
+            },
+            "quantity": 1,
+        }],
+        allow_promotion_codes=True,
         success_url=success_url,
         cancel_url=cancel_url,
         client_reference_id=phone,
