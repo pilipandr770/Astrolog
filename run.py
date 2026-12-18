@@ -6,6 +6,7 @@ from app.routes.webhook import webhook_bp
 from app.routes.telegram_webhook import telegram_webhook_bp
 from app.routes.stripe_webhook import stripe_webhook_bp
 from app.routes.payment_pages import payment_pages_bp
+from app.routes.felix_api import felix_api_bp
 from app.services.payment_poller import start_background_poller
 
 # Ohne das hier landen logger.info()/logger.warning() im ganzen Projekt
@@ -26,6 +27,7 @@ def create_app():
     app.register_blueprint(telegram_webhook_bp)
     app.register_blueprint(stripe_webhook_bp)
     app.register_blueprint(payment_pages_bp)
+    app.register_blueprint(felix_api_bp)
 
     # Ersetzt den Stripe-Webhook durch Polling — siehe
     # app/services/payment_poller.py (Grund: kein öffentlicher HTTPS-Endpunkt).
