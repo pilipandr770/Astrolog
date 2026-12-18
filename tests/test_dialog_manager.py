@@ -141,7 +141,7 @@ def test_send_jyotish_teaser_computes_dasha_and_sends_text():
     mock_dasha.assert_called_once()
     mock_effect.assert_called_once_with("Sun", "Moon")
     mock_gen.assert_called_once_with(state, fake_current["mahadasha"], fake_current["antardasha"], fake_effect)
-    mock_msg.send_text.assert_called_once_with("491234567", "Teaser!")
+    mock_msg.send_text.assert_called_once_with("491234567", "Teaser!", localize=False)
 
 
 def test_send_jyotish_teaser_skips_silently_beyond_horizon():
@@ -165,7 +165,7 @@ def test_capture_language_signal_stores_first_sample():
     with patch.object(dialog_manager.conversation_state, "update") as mock_update:
         _capture_language_signal("491234567", {}, "Hello, I need a horoscope")
     mock_update.assert_called_once_with(
-        "491234567", language_sample="Hello, I need a horoscope"
+        "491234567", language_sample="Hello, I need a horoscope", language_hint=None
     )
 
 
@@ -226,7 +226,7 @@ def test_handle_sales_chat_stays_in_chat_when_not_ready():
         {"role": "assistant", "content": "Klar, erzähl mir gern, was dich interessiert!"},
     ]
     mock_msg.send_text.assert_called_once_with(
-        "491234567", "Klar, erzähl mir gern, was dich interessiert!"
+        "491234567", "Klar, erzähl mir gern, was dich interessiert!", localize=False
     )
 
 
@@ -293,7 +293,7 @@ def test_handle_post_report_chat_uses_stored_interpretation_and_saves_history():
         calendar_end_date="2026-08-02", now_str="05.07.2026 14:32 Uhr (Europe/Berlin)",
         today_snapshot=fake_snapshot, today_dasha=None,
     )
-    mock_msg.send_text.assert_called_once_with("491234567", "Das bedeutet, dass...")
+    mock_msg.send_text.assert_called_once_with("491234567", "Das bedeutet, dass...", localize=False)
     saved_history = json.loads(mock_state.update.call_args[1]["post_report_chat_history"])
     assert saved_history == [
         {"role": "user", "content": "Was bedeutet mein Mondhaus?"},
@@ -324,7 +324,7 @@ def test_handle_post_report_chat_uses_jyotish_snapshot_when_method_selected():
     mock_lk_snap.assert_not_called()
     assert mock_reply.call_args.kwargs["today_snapshot"] is None
     assert mock_reply.call_args.kwargs["today_dasha"] == fake_dasha_snapshot
-    mock_msg.send_text.assert_called_once_with("491234567", "Antwort")
+    mock_msg.send_text.assert_called_once_with("491234567", "Antwort", localize=False)
 
 
 def test_handle_post_report_chat_falls_back_without_stored_report():
@@ -367,7 +367,7 @@ def test_handle_post_report_chat_triggers_renewal_when_customer_agrees():
         _handle_post_report_chat("491234567", "Ja, mach das bitte", state)
 
     mock_msg.send_text.assert_called_once_with(
-        "491234567", "Perfekt, ich erstelle dir die Fortsetzung!"
+        "491234567", "Perfekt, ich erstelle dir die Fortsetzung!", localize=False
     )
     mock_state.update.assert_called_once_with(
         "491234567",

@@ -45,6 +45,7 @@ from app.services import (
     report_generator,
     stripe_service,
     telegram_api,
+    translator,
     whisper_service,
 )
 
@@ -222,11 +223,20 @@ def _extract_text(phone: str, message: dict) -> str | None:
 
 def _capture_language_signal(phone: str, state: dict, text: str) -> None:
     """
-    Speichert eine Textprobe der ERSTEN Nutzernachricht als Sprachsignal
-    für claude_service._language_directive() — nur falls noch kein
-    Signal vorliegt (weder Whisper-language_hint noch eine frühere Probe)
-    und der Text tatsächlich Inhalt hat.
+    Speichert eine Textprobe als Sprachsignal für claude_service.
+    _language_directive() und translator.localize(). Die Sprache folgt der
+    LETZTEN aussagekräftigen Nachricht des Kunden (mindestens drei Wörter mit
+    Buchstaben) — so passt sich der Bot an, wenn jemand die Sprache wechselt.
+    Kurze Antworten wie ein Datum, eine Uhrzeit, eine Zahl oder ein Ortsname
+    ändern das Signal nicht. Eine neue Textprobe ersetzt auch einen älteren
+    Whisper-Hinweis (Whisper setzt ihn bei der nächsten Sprachnachricht neu).
     """
+    words = [w for w in (text or "").split() if any(ch.isalpha() for ch in w)]
+    if len(words) >= 3:
+        sample = text.strip()[:200]
+        if sample != state.get("language_sample") or state.get("language_hint"):
+            conversation_state.update(phone, language_sample=sample, language_hint=None)
+        return
     if state.get("language_hint") or state.get("language_sample"):
         return
     if text and text.strip():
@@ -256,7 +266,10 @@ def _handle_sales_chat(phone: str, text: str, state: dict) -> None:
     if not reply_text:
         # Sollte durch den Prompt praktisch nie vorkommen, aber eine leere
         # WhatsApp-Nachricht wäre verwirrend — lieber eine Rückfrage senden.
-        reply_text = "Magst du mir noch etwas mehr erzählen, was dich interessiert?"
+        reply_text = translator.localize(
+            conversation_state.get_or_create(phone),
+            "Magst du mir noch etwas mehr erzählen, was dich interessiert?",
+        )
 
     history = history + [
         {"role": "user", "content": text},
@@ -268,7 +281,7 @@ def _handle_sales_chat(phone: str, text: str, state: dict) -> None:
         conversation_state.update(
             phone, state="awaiting_date", sales_chat_history=None, astro_method=method
         )
-        messaging.send_text(phone, reply_text)
+        messaging.send_text(phone, reply_text, localize=False)
         messaging.send_text(
             phone,
             "Bitte sende mir dein Geburtsdatum, z. B. 15.05.1990. 🎙 Du kannst "
@@ -278,7 +291,7 @@ def _handle_sales_chat(phone: str, text: str, state: dict) -> None:
         conversation_state.update(
             phone, state="sales_chat", sales_chat_history=json.dumps(history)
         )
-        messaging.send_text(phone, reply_text)
+        messaging.send_text(phone, reply_text, localize=False)
 
 
 def _handle_post_report_chat(phone: str, text: str, state: dict) -> None:
@@ -328,7 +341,9 @@ def _handle_post_report_chat(phone: str, text: str, state: dict) -> None:
         return
 
     if not reply_text:
-        reply_text = "Magst du deine Frage etwas genauer beschreiben?"
+        reply_text = translator.localize(
+            conversation_state.get_or_create(phone), "Magst du deine Frage etwas genauer beschreiben?"
+        )
 
     history = history + [
         {"role": "user", "content": text},
@@ -337,11 +352,11 @@ def _handle_post_report_chat(phone: str, text: str, state: dict) -> None:
     history = history[-(MAX_POST_REPORT_HISTORY_TURNS * 2):]
 
     if renew:
-        messaging.send_text(phone, reply_text)
+        messaging.send_text(phone, reply_text, localize=False)
         _handle_renewal(phone, state)
     else:
         conversation_state.update(phone, post_report_chat_history=json.dumps(history))
-        messaging.send_text(phone, reply_text)
+        messaging.send_text(phone, reply_text, localize=False)
 
 
 def _handle_renewal(phone: str, state: dict) -> None:
@@ -514,7 +529,7 @@ def _send_lal_kitab_teaser(phone: str, state: dict) -> None:
         logger.exception("Teaser-Text-Generierung fehlgeschlagen für %s", phone)
         return
 
-    messaging.send_text(phone, teaser_text)
+    messaging.send_text(phone, teaser_text, localize=False)
 
 
 def _send_jyotish_teaser(phone: str, state: dict) -> None:
@@ -540,7 +555,7 @@ def _send_jyotish_teaser(phone: str, state: dict) -> None:
         logger.exception("Jyotish-Teaser-Text-Generierung fehlgeschlagen für %s", phone)
         return
 
-    messaging.send_text(phone, teaser_text)
+    messaging.send_text(phone, teaser_text, localize=False)
 
 
 def _payment_redirect_urls(phone: str) -> tuple[str, str]:
