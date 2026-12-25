@@ -9,13 +9,20 @@ import logging
 import time
 
 from app.config import Config
-from app.web import i18n, mail, service, store
+from app.web import horoscope, i18n, mail, numerology, service, store
 
 logger = logging.getLogger(__name__)
 
-# per_service: ein Bericht je Dienst und Monat statt eines Berichts je Monat
-PLANS = {"month": {"per_service": False}, "all": {"per_service": True}}
-READINGS_PER_PERIOD = 1
+TAROT = ("tarot",)
+REPORTS = (horoscope.JYOTISH, horoscope.SERVICE, numerology.SERVICE)
+EVERYTHING = TAROT + REPORTS
+# readings: neue Berichte je Abo-Monat als {Name: (Dienste, Anzahl)};
+# chat: zu Berichten welcher Dienste das Abo Rückfragen abdeckt
+PLANS = {
+    "support": {"readings": {}, "chat": EVERYTHING},
+    "tarot": {"readings": {"tarot": (TAROT, 4)}, "chat": TAROT},
+    "all": {"readings": {"tarot": (TAROT, 4), "report": (REPORTS, 1)}, "chat": EVERYTHING},
+}
 REFRESH_SECONDS = 3600
 STRIPE_STATUS = {
     "active": "active", "trialing": "active",
@@ -25,7 +32,7 @@ STRIPE_STATUS = {
 
 
 def price_eur(plan: str) -> str:
-    return Config.SUB_ALL_PRICE_EUR if plan == "all" else Config.SUB_MONTH_PRICE_EUR
+    return getattr(Config, f"SUB_{plan.upper()}_PRICE_EUR")
 
 
 def price_cents(plan: str) -> int:
@@ -33,7 +40,7 @@ def price_cents(plan: str) -> int:
 
 
 def message_limit(plan: str) -> int:
-    return Config.SUB_ALL_MESSAGES if plan == "all" else Config.SUB_MONTH_MESSAGES
+    return getattr(Config, f"SUB_{plan.upper()}_MESSAGES")
 
 
 def on_sale(plan: str) -> bool:
@@ -140,16 +147,38 @@ def messages_left(subscription: dict) -> int:
     return max(0, message_limit(subscription["plan"]) - store.questions_of_period(subscription))
 
 
-def can_redeem(subscription: dict, service_name: str) -> bool:
+def covers_chat(subscription: dict, service_name: str) -> bool:
+    return service_name in PLANS[subscription["plan"]]["chat"]
+
+
+def _quota(plan: str, service_name: str) -> tuple | None:
+    """(Dienste, Anzahl) des Kontingents, aus dem dieser Dienst bezahlt wird."""
+    return next((quota for quota in PLANS[plan]["readings"].values() if service_name in quota[0]), None)
+
+
+def readings_left(subscription: dict) -> dict:
+    """{Name: offene Berichte in diesem Abo-Monat}"""
     used = store.redeemed_services(subscription, service.MAX_ATTEMPTS)
-    if PLANS[subscription["plan"]]["per_service"]:
-        used = [name for name in used if name == service_name]
-    return len(used) < READINGS_PER_PERIOD
+    return {name: max(0, count - sum(s in services for s in used))
+            for name, (services, count) in PLANS[subscription["plan"]]["readings"].items()}
+
+
+def includes_readings(subscription: dict, service_name: str) -> bool:
+    return _quota(subscription["plan"], service_name) is not None
+
+
+def can_redeem(subscription: dict, service_name: str) -> bool:
+    quota = _quota(subscription["plan"], service_name)
+    if not quota:
+        return False
+    services, count = quota
+    return sum(s in services for s in store.redeemed_services(subscription, service.MAX_ATTEMPTS)) < count
 
 
 def redeem(reading_id: str, subscription: dict) -> bool:
-    if not store.redeem(reading_id, subscription, PLANS[subscription["plan"]]["per_service"],
-                        READINGS_PER_PERIOD, service.MAX_ATTEMPTS):
+    reading = store.get_reading(reading_id)
+    quota = _quota(subscription["plan"], reading["service"])
+    if not quota or not store.redeem(reading_id, subscription, *quota, service.MAX_ATTEMPTS):
         return False
     service.start_generation(reading_id)
     return True

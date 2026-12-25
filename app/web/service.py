@@ -170,7 +170,8 @@ def generate(reading_id: str) -> bool:
         if reading["attempts"] + 1 >= MAX_ATTEMPTS:
             _alert_operator(reading_id)
         return False
-    store.update_reading(reading_id, status="ready", interpretation=json.dumps(result, ensure_ascii=False))
+    store.update_reading(reading_id, status="ready", interpretation=json.dumps(result, ensure_ascii=False),
+                         ready_at=int(time.time()))
     _notify(reading)
     return True
 

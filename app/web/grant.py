@@ -3,6 +3,8 @@ Abo ohne Zahlung vergeben — zum Ausprobieren und für Freunde. Auf dem Server:
 
     docker compose exec web python -m app.web.grant name@example.org all 30
 
+Tarife: support, tarot, all.
+
 Gibt einen Anmeldelink aus (30 Minuten gültig, einmal), damit es auch ohne
 E-Mail-Versand geht.
 """
@@ -17,7 +19,7 @@ from app.web import membership, store
 def grant(email: str, plan: str, days: int) -> str:
     email = email.strip().lower()
     if plan not in membership.PLANS or days < 1 or "@" not in email:
-        raise ValueError("Aufruf: grant <E-Mail> <month|all> [Tage]")
+        raise ValueError("Aufruf: grant <E-Mail> <support|tarot|all> [Tage]")
     user_id = store.user_for_email(email, "de")
     running = membership.current(user_id)
     if running and running["source"] == "stripe":
@@ -31,7 +33,7 @@ def grant(email: str, plan: str, days: int) -> str:
 if __name__ == "__main__":
     args = sys.argv[1:]
     if len(args) not in (2, 3):
-        sys.exit("Aufruf: python -m app.web.grant <E-Mail> <month|all> [Tage]")
+        sys.exit("Aufruf: python -m app.web.grant <E-Mail> <support|tarot|all> [Tage]")
     init_db()
     try:
         print(grant(args[0], args[1], int(args[2]) if len(args) == 3 else 30))

@@ -164,17 +164,18 @@ def move_subscription(subscription_id: int, from_status: str, to_status: str) ->
 _COUNTS = "r.subscription_id = ? AND r.redeemed_at >= ? AND NOT (r.status = 'failed' AND r.attempts >= ?)"
 
 
-def redeem(reading_id: str, subscription: dict, per_service: bool, limit: int, max_attempts: int) -> bool:
-    """Bezahlt eine Legung aus dem Abo. Prüfen und Buchen in EINER Anweisung,
-    damit zwei gleichzeitige Klicks nicht doppelt abheben."""
+def redeem(reading_id: str, subscription: dict, services: tuple, limit: int, max_attempts: int) -> bool:
+    """Bezahlt eine Legung aus dem Abo; services teilen sich das Kontingent limit.
+    Prüfen und Buchen in EINER Anweisung, damit zwei gleichzeitige Klicks nicht
+    doppelt abheben."""
     now = int(time.time())
-    same_service = " AND r.service = web_readings.service" if per_service else ""
+    marks = ", ".join("?" for _ in services)
     return _execute(
         "UPDATE web_readings SET status = 'paid', user_id = ?, subscription_id = ?, redeemed_at = ?, "
-        "updated_at = ? WHERE id = ? AND status = 'drawn' AND "
-        f"(SELECT COUNT(*) FROM web_readings r WHERE {_COUNTS}{same_service}) < ?",
-        (subscription["user_id"], subscription["id"], now, now, reading_id,
-         subscription["id"], subscription["period_start"], max_attempts, limit),
+        f"updated_at = ? WHERE id = ? AND status = 'drawn' AND service IN ({marks}) AND "
+        f"(SELECT COUNT(*) FROM web_readings r WHERE {_COUNTS} AND r.service IN ({marks})) < ?",
+        (subscription["user_id"], subscription["id"], now, now, reading_id, *services,
+         subscription["id"], subscription["period_start"], max_attempts, *services, limit),
     ) == 1
 
 

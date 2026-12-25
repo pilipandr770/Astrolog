@@ -18,12 +18,13 @@
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <label for="question">{{ t('consult_label') }}</label>
     <textarea id="question" name="question" rows="3" minlength="3" maxlength="600" required>{{ chat.draft }}</textarea>
-    <p class="hint">{{ t('consult_left').format(n=chat.left) }}</p>
+    <p class="hint">{{ t('consult_left').format(n=chat.left) }}{% if chat.until %}
+      {{ t('consult_until').format(date=chat.until) }}{% endif %}</p>
     <p class="hint" role="status" data-busy-note hidden>{{ t('consult_waiting') }}</p>
     <button class="button" type="submit">{{ t('btn_ask') }}</button>
   </form>
   {% else %}
-  <p>{{ t('consult_none') }}</p>
+  <p>{{ t('consult_expired' if chat.expired else 'consult_none') }}</p>
   <p><a href="{{ url_for('web.plans', lang=lang) }}">{{ t('plans_link') }}</a></p>
   {% endif %}
 </section>

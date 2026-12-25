@@ -195,5 +195,7 @@ def init_db():
     # mit einem Abo erstellt: welches und wann (zählt für das Monatskontingent)
     _ensure_column(conn, "web_readings", "subscription_id", "INTEGER")
     _ensure_column(conn, "web_readings", "redeemed_at", "INTEGER")
+    # seit wann der Bericht fertig ist: ab da läuft die Chat-Zeit
+    _ensure_column(conn, "web_readings", "ready_at", "INTEGER")
     conn.commit()
     conn.close()

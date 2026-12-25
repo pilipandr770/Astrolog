@@ -4,7 +4,7 @@
 {% block main %}
 <section class="paper page">
   <h1>{{ t('plans_title') }}</h1>
-  <p>{{ t('plans_intro').format(followups=followups) }}</p>
+  <p>{{ t('plans_intro') }}</p>
   {% if notice %}<p class="message" role="status">{{ t(notice) }}</p>{% endif %}
   {% if dev_link %}<p><a href="{{ dev_link }}">{{ t('dev_link') }}</a></p>{% endif %}
 
@@ -16,7 +16,9 @@
     {% else %}
     <p>{{ t('plan_ends' if subscription.cancel_at_end or subscription.source == 'grant' else 'plan_renews').format(date=until) }}</p>
     <p>{{ t('plan_messages_left').format(n=messages_left) }}</p>
-    <p>{{ t('plan_used').format(list=used) if used else t('plan_unused') }}</p>
+    {% for name, number in readings_left.items() %}
+    <p>{{ t('plan_left_' ~ name).format(n=number) }}</p>
+    {% endfor %}
     {% endif %}
     {% if subscription.source == 'stripe' %}
     <form method="post" action="{{ url_for('web.plan_change', lang=lang, action='resume' if subscription.cancel_at_end else 'cancel') }}">
@@ -27,17 +29,37 @@
   </div>
   {% endif %}
 
+  <h2>{{ t('single_title') }}</h2>
+  <div class="tariffs">
+    <table>
+      <thead>
+        <tr><th scope="col">{{ t('col_service') }}</th><th scope="col">{{ t('col_price') }}</th>
+          <th scope="col">{{ t('col_days') }}</th><th scope="col">{{ t('col_questions') }}</th></tr>
+      </thead>
+      <tbody>
+        {% for item in singles %}
+        <tr><th scope="row">{{ t('service_' ~ item.key) }}{% if item.key == 'tarot' %}<br><span class="hint">{{ t('tarot_row_note') }}</span>{% endif %}</th>
+          <td>{{ item.price }} €</td><td>{{ item.days }}</td><td>{{ item.questions }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if not sales_open %}<p class="muted">{{ t('plan_not_sold') }}</p>{% endif %}
+
+  <h2>{{ t('subscriptions_title') }}</h2>
   <div class="plans">
     {% for plan in plans %}
     <article class="plan">
-      <h2>{{ t('plan_' ~ plan.key) }}</h2>
+      <h3>{{ t('plan_' ~ plan.key) }}</h3>
+      {% if plan.price %}<p><strong>{{ t('plan_price').format(price=plan.price) }}</strong></p>{% endif %}
       <ul>
         <li>{{ t('plan_' ~ plan.key ~ '_readings') }}</li>
+        <li>{{ t('plan_' ~ plan.key ~ '_chat') }}</li>
         <li>{{ t('plan_messages').format(n=plan.messages) }}</li>
       </ul>
-      {% if plan.on_sale %}
-      <p><strong>{{ t('plan_price').format(price=plan.price) }}</strong></p>
-      {% if user and not subscription %}
+      {% if not plan.on_sale %}
+      <p class="muted">{{ t('plan_not_sold') }}</p>
+      {% elif user and not subscription %}
       <form method="post" action="{{ url_for('web.plans', lang=lang) }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="plan" value="{{ plan.key }}">
@@ -49,12 +71,10 @@
         <button class="button" type="submit">{{ t('btn_subscribe').format(price=plan.price) }}</button>
       </form>
       {% endif %}
-      {% else %}
-      <p class="muted">{{ t('plan_not_sold') }}</p>
-      {% endif %}
     </article>
     {% endfor %}
   </div>
+
   {% if not user %}
     <p class="hint">{{ t('plans_terms') }}</p>
     {% if email_login %}

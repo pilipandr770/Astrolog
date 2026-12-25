@@ -17,8 +17,10 @@ NOW = int(time.time())
 
 @pytest.fixture()
 def shop(site, monkeypatch):
-    for name, value in {"SUB_MONTH_PRICE_EUR": "14.99", "SUB_ALL_PRICE_EUR": "29,99", "FOLLOWUP_QUESTIONS": 2,
-                        "SUB_MONTH_MESSAGES": 3, "SUB_ALL_MESSAGES": 10}.items():
+    for name, value in {"SUB_SUPPORT_PRICE_EUR": "5", "SUB_TAROT_PRICE_EUR": "9", "SUB_ALL_PRICE_EUR": "19,00",
+                        "SUB_SUPPORT_MESSAGES": 3, "SUB_TAROT_MESSAGES": 3, "SUB_ALL_MESSAGES": 10,
+                        "CHAT_TAROT_DAYS": 3, "CHAT_TAROT_QUESTIONS": 2,
+                        "CHAT_REPORT_DAYS": 30, "CHAT_REPORT_QUESTIONS": 4}.items():
         monkeypatch.setattr(Config, name, value)
     fakes = SimpleNamespace(
         site=site, checkouts=[], complete=False, cancels=[], ended=[], expired=[], asked=[], broken=False,
@@ -59,7 +61,7 @@ def _login(shop, client, email=EMAIL):
     return store.find_user(email)
 
 
-def _subscribe(shop, client, plan="month", email=EMAIL):
+def _subscribe(shop, client, plan="tarot", email=EMAIL):
     user = _login(shop, client, email)
     response = _post(client, "/de/plans", plan=plan, terms="1", digital="1")
     assert response.headers["Location"] == "https://checkout.stripe.com/sub"
@@ -83,6 +85,20 @@ def _ask(client, reading_id, question="Was heißt das für meine Arbeit?"):
 
 def _page(client, reading_id):
     return _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
+
+
+def _numbers(shop, client):
+    response = _post(client, "/de/numerology", name="Lloyd George", birth_date="1990-01-02")
+    return response.headers["Location"].rsplit("/", 1)[1]
+
+
+@pytest.fixture()
+def numbers(shop, monkeypatch):
+    monkeypatch.setattr(claude_service, "generate_numerology_report", lambda data, blocks: {
+        "title": "T", "summary": "S", "key_points": ["K"],
+        "texts": {b["id"]: {"translation": "T", "for_you": "F"} for b in blocks}})
+    monkeypatch.setattr(pdf_generator, "generate_numerology_pdf", lambda path, *a: open(path, "wb").close())
+    return lambda client: _numbers(shop, client)
 
 
 def test_a_paid_report_includes_a_few_questions(shop):
@@ -144,33 +160,34 @@ def test_numbers_context_names_neither_person_nor_birthday(shop):
 def test_an_abo_needs_a_confirmed_address_and_consent(shop):
     client = _client(shop.site)
     page = _get(client, "/de/plans").get_data(as_text=True)
-    assert "14,99 € im Monat" in page and "29,99 € im Monat" in page
-    assert _post(client, "/de/plans", plan="month", terms="1", digital="1").status_code == 422  # ohne Anmeldung
+    assert "5,00 € im Monat" in page and "9,00 € im Monat" in page and "19,00 € im Monat" in page
+    assert "<td>3</td><td>2</td>" in page and "<td>30</td><td>4</td>" in page    # Chat-Tage und Fragen
+    assert _post(client, "/de/plans", plan="tarot", terms="1", digital="1").status_code == 422  # ohne Anmeldung
     _post(client, "/de/plans", email=EMAIL)
     assert not shop.checkouts and store.find_user(EMAIL) is None     # Konto erst nach dem Klick auf den Link
 
     user = _login(shop, client)
-    assert _post(client, "/de/plans", plan="month").status_code == 422
-    _post(client, "/de/plans", plan="month", terms="1", digital="1")
+    assert _post(client, "/de/plans", plan="tarot").status_code == 422
+    _post(client, "/de/plans", plan="tarot", terms="1", digital="1")
     checkout = shop.checkouts[0]
-    assert checkout["price_eur"] == "14.99" and checkout["email"] == EMAIL
+    assert checkout["price_eur"] == "9" and checkout["email"] == EMAIL
     assert checkout["reference"].startswith("web:sub:")
     # offene Zahlungsseite wird weiterverwendet, nichts ist aktiv
-    _post(client, "/de/plans", plan="month", terms="1", digital="1")
+    _post(client, "/de/plans", plan="tarot", terms="1", digital="1")
     assert len(shop.checkouts) == 1 and membership.active(user["id"]) is None
 
 
 def test_payment_activates_the_abo_and_confirms_once(shop):
     client = _client(shop.site)
     user = _login(shop, client)
-    _post(client, "/de/plans", plan="month", terms="1", digital="1")
+    _post(client, "/de/plans", plan="tarot", terms="1", digital="1")
     shop.complete = True
     service.run_once()       # Tab nach der Zahlung geschlossen
     membership.run_once()
     subscription = membership.active(user["id"])
-    assert subscription["plan"] == "month" and subscription["price_cents"] == 1499
+    assert subscription["plan"] == "tarot" and subscription["price_cents"] == 900
     mails = [m for m in shop.site.mails if m[1] == "Dein Abo bei Astrolog"]
-    assert len(mails) == 1 and "14.99 €" in mails[0][2] and "/de/kuendigen" in mails[0][2]
+    assert len(mails) == 1 and "9.00 €" in mails[0][2] and "/de/kuendigen" in mails[0][2]
     page = _get(client, "/de/plans").get_data(as_text=True)
     assert "verlängert sich am" in page and "Offene Fragen in diesem Monat: 3" in page
     # ein zweites Abo zur selben Zeit gibt es nicht
@@ -178,30 +195,87 @@ def test_payment_activates_the_abo_and_confirms_once(shop):
     assert len(shop.checkouts) == 1
 
 
-def test_month_covers_one_report_all_covers_one_per_service(shop, monkeypatch):
-    monkeypatch.setattr(claude_service, "generate_numerology_report", lambda data, blocks: {
-        "title": "T", "summary": "S", "key_points": ["K"],
-        "texts": {b["id"]: {"translation": "T", "for_you": "F"} for b in blocks}})
-    monkeypatch.setattr(pdf_generator, "generate_numerology_pdf", lambda path, *a: open(path, "wb").close())
+def _redeem(client, reading_id):
+    _post(client, f"/de/reading/{reading_id}/redeem")
+    return store.get_reading(reading_id)["status"]
 
-    def numbers(client):
-        response = _post(client, "/de/numerology", name="Lloyd George", birth_date="1990-01-02")
-        return response.headers["Location"].rsplit("/", 1)[1]
 
-    for plan, email, second_numbers in (("month", "m@example.org", "drawn"), ("all", "a@example.org", "ready")):
-        shop.complete = False
-        client = _client(shop.site)
-        _subscribe(shop, client, plan, email)
-        first, second = _drawn(client), _drawn(client)
-        assert "Mit meinem Abo erstellen" in _page(client, first)
-        _post(client, f"/de/reading/{first}/redeem")
-        assert store.get_reading(first)["status"] == "ready"
-        assert "schon genutzt" in _page(client, second)
-        _post(client, f"/de/reading/{second}/redeem")
-        assert store.get_reading(second)["status"] == "drawn"
-        other = numbers(client)
-        _post(client, f"/de/reading/{other}/redeem")
-        assert store.get_reading(other)["status"] == second_numbers, plan
+def test_tarot_plan_covers_four_spreads_and_nothing_else(shop, numbers):
+    client = _client(shop.site)
+    user = _subscribe(shop, client, "tarot")
+    for _ in range(4):
+        assert _redeem(client, _drawn(client)) == "ready"
+    fifth = _drawn(client)
+    assert "aufgebraucht" in _page(client, fifth)
+    assert _redeem(client, fifth) == "drawn"
+    other = numbers(client)
+    assert "Mit meinem Abo" not in _page(client, other)
+    assert _post(client, f"/de/reading/{other}/redeem").status_code == 404
+    assert membership.readings_left(membership.active(user["id"])) == {"tarot": 0}
+
+
+def test_all_inclusive_covers_four_spreads_and_one_other_report(shop, numbers):
+    client = _client(shop.site)
+    user = _subscribe(shop, client, "all")
+    assert _redeem(client, numbers(client)) == "ready"
+    # ein Horoskop oder eine Numerologie, nicht beides
+    assert _redeem(client, numbers(client)) == "drawn"
+    for _ in range(4):
+        assert _redeem(client, _drawn(client)) == "ready"
+    assert _redeem(client, _drawn(client)) == "drawn"
+    assert membership.readings_left(membership.active(user["id"])) == {"tarot": 0, "report": 0}
+    page = _get(client, "/de/plans").get_data(as_text=True)
+    assert "Offene Tarot-Legungen in diesem Monat: 0" in page
+
+
+def test_support_plan_answers_but_creates_nothing(shop, numbers):
+    client = _client(shop.site)
+    reading_id = _paid(shop, client)
+    _subscribe(shop, client, "support")
+    other = _drawn(client)
+    assert "Mit meinem Abo" not in _page(client, other)
+    assert _post(client, f"/de/reading/{other}/redeem").status_code == 404
+    store.update_reading(reading_id, ready_at=NOW - 4 * 86400)      # Chat-Zeit vorbei
+    assert "Offene Fragen: 3" in _page(client, reading_id)
+    assert "ask=" not in _ask(client, reading_id).headers["Location"]
+
+
+@pytest.mark.parametrize("service_name, days", [("tarot", 3), ("numerology", 30)])
+def test_included_chat_ends_after_its_days(shop, numbers, service_name, days):
+    client = _client(shop.site)
+    if service_name == "tarot":
+        reading_id = _paid(shop, client)
+        included = 2
+    else:
+        reading_id = numbers(client)
+        _post(client, f"/de/reading/{reading_id}/checkout", email=EMAIL, terms="1", digital="1")
+        shop.site.paid = True
+        _get(client, f"/de/reading/{reading_id}/status")
+        included = 4
+    assert store.get_reading(reading_id)["status"] == "ready"
+    page = _page(client, reading_id)
+    assert f"Offene Fragen: {included}" in page and "offen." in page
+
+    store.update_reading(reading_id, ready_at=NOW - days * 86400 + 600)
+    assert f"Offene Fragen: {included}" in _page(client, reading_id)
+    store.update_reading(reading_id, ready_at=NOW - days * 86400 - 60)
+    page = _page(client, reading_id)
+    assert "Chat-Zeit zu diesem Bericht ist vorbei" in page and 'name="question"' not in page
+    assert "error_quota" in _ask(client, reading_id).headers["Location"]
+    assert not shop.asked
+
+
+def test_tarot_plan_does_not_answer_about_other_reports(shop, numbers):
+    client = _client(shop.site)
+    reading_id = numbers(client)
+    store.update_reading(reading_id, user_id=_subscribe(shop, client, "tarot")["id"])
+    _post(client, f"/de/reading/{reading_id}/redeem")
+    assert store.get_reading(reading_id)["status"] == "drawn"
+    store.update_reading(reading_id, status="ready", ready_at=NOW - 31 * 86400,
+                         interpretation=json.dumps({"calc": {}, "blocks": [], "model": {}}))
+    reading = store.get_reading(reading_id)
+    user_id = store.find_user(EMAIL)["id"]
+    assert consult.left(reading, user_id) == {"included": 0, "total": 0, "until": None, "expired": True}
 
 
 def test_redeeming_closes_an_open_payment_page(shop):
@@ -307,7 +381,7 @@ def test_export_contains_questions_and_abo(shop):
     reading_id = _paid(shop, client)
     _ask(client, reading_id)
     data = json.loads(_get(client, "/de/export").get_data(as_text=True))
-    assert data["subscriptions"][0]["plan"] == "month"
+    assert data["subscriptions"][0]["plan"] == "tarot"
     assert [q["role"] for q in data["readings"][0]["questions"]] == ["user", "assistant"]
 
 
@@ -333,10 +407,10 @@ def test_without_price_or_sales_nothing_is_sold(shop, monkeypatch):
     client = _client(shop.site)
     _login(shop, client)
     page = _get(client, "/de/plans").get_data(as_text=True)
-    assert page.count('name="plan"') == 1 and "Noch nicht buchbar" in page
+    assert page.count('name="plan"') == 2 and "Noch nicht buchbar" in page
     assert _post(client, "/de/plans", plan="all", terms="1", digital="1").status_code == 404
     monkeypatch.setattr(Config, "WEB_SALES_ENABLED", False)
-    assert _post(client, "/de/plans", plan="month", terms="1", digital="1").status_code == 404
+    assert _post(client, "/de/plans", plan="tarot", terms="1", digital="1").status_code == 404
     assert not shop.checkouts
 
 

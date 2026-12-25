@@ -27,15 +27,23 @@
     aus „Cheiro’s Book of Numbers“, einer mit KI erstellten Übersetzung und Erklärung, als Webseite und als
     PDF. Stellen über Tod, Krankheit und Verletzungen werden ausgelassen. Die Schreibweise deines Namens
     bestimmt das Ergebnis; ihre Richtigkeit liegt bei dir.</p>
-  <p><strong>Rückfragen:</strong> Zu jedem einzeln bezahlten Bericht kannst du {{ followups }} Fragen stellen. Eine
-    KI beantwortet sie nur aus dem Inhalt dieses Berichts. Dafür und für Abos brauchst du Zugang zum Bericht in
-    deinem Browser oder Kundenbereich.</p>
-  <p><strong>Abos:</strong> Im Tarif „Monat“ erhältst du je Abo-Monat einen Bericht aus einem Dienst deiner Wahl,
-    im Tarif „Alles inklusive“ je Abo-Monat einen Bericht in jedem der vier Dienste. Dazu kannst du zu deinen
-    Berichten Rückfragen stellen:
-    {% for plan in plans %}bis zu {{ plan.messages }} im Tarif „{{ 'Monat' if plan.key == 'month' else 'Alles inklusive' }}“{{ ', ' if not loop.last else '' }}{% endfor %}
-    je Abo-Monat. Nicht genutzte Berichte und Fragen verfallen am Ende des Abo-Monats. Berichte, die du aus dem
-    Abo erstellt hast, bleiben dir nach dem Ende des Abos erhalten.</p>
+  <p><strong>Rückfragen:</strong> Zu jedem einzeln bezahlten Bericht gehört ein Chat, in dem eine KI Fragen nur aus
+    dem Inhalt dieses Berichts beantwortet. Beim Tarot läuft er {{ tarot_chat[0] }} Tage ab Fertigstellung mit
+    höchstens {{ tarot_chat[1] }} Fragen, bei Numerologie und Horoskopen {{ report_chat[0] }} Tage mit höchstens
+    {{ report_chat[1] }} Fragen. Dafür und für Abos brauchst du Zugang zum Bericht in deinem Browser oder
+    Kundenbereich.</p>
+  <p><strong>Abos,</strong> jeweils je Abo-Monat:</p>
+  <ul>
+    {% for plan in plans %}
+    <li>„{{ plan.name }}“:
+      {% if plan.key == 'support' %}keine neuen Berichte; bis zu {{ plan.messages }} Rückfragen zu allen deinen Berichten.
+      {% elif plan.key == 'tarot' %}bis zu 4 Tarot-Legungen; bis zu {{ plan.messages }} Rückfragen zu Tarot-Legungen.
+      {% else %}bis zu 4 Tarot-Legungen und 1 Horoskop oder Numerologie-Bericht; bis zu {{ plan.messages }} Rückfragen
+      zu allen deinen Berichten.{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p>Nicht genutzte Berichte und Fragen verfallen am Ende des Abo-Monats. Berichte, die du aus dem Abo erstellt hast,
+    bleiben dir nach dem Ende des Abos erhalten.</p>
   <p>Der Bericht dient der Unterhaltung und Selbstreflexion. Er ist keine Vorhersage und keine
     medizinische, rechtliche, psychologische oder finanzielle Beratung. Ein bestimmtes Ergebnis wird
     nicht zugesagt.</p>
@@ -46,7 +54,7 @@
     {{ horoscope_price }} € für jedes der beiden Horoskope und {{ numerology_price }} € für die Numerologie. Bei einer
     Einzelbestellung entsteht kein Abonnement. Die Zahlung läuft über Stripe.</p>
   <p><strong>Abo:</strong>
-    {% for plan in plans if plan.price %}{{ 'Monat' if plan.key == 'month' else 'Alles inklusive' }}: {{ plan.price }} € je Monat.
+    {% for plan in plans if plan.price %}„{{ plan.name }}“: {{ plan.price }} € je Monat.
     {% else %}Die Preise stehen auf der Abo-Seite, sobald ein Abo buchbar ist.{% endfor %}
     Der Vertrag läuft monatlich und verlängert sich jeweils um einen Monat, bis du kündigst. Du kannst jederzeit
     zum Ende des bezahlten Monats kündigen: über <a href="{{ url_for('web.cancel_contract', lang=lang) }}">Verträge

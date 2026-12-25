@@ -54,13 +54,19 @@ class Config:
     NUMEROLOGY_PRICE_EUR = os.getenv("NUMEROLOGY_PRICE_EUR", "")
 
     # Abos (app/web/membership.py). Ohne Preis wird ein Tarif nicht verkauft.
-    SUB_MONTH_PRICE_EUR = os.getenv("SUB_MONTH_PRICE_EUR", "")
-    SUB_ALL_PRICE_EUR = os.getenv("SUB_ALL_PRICE_EUR", "")
+    SUB_SUPPORT_PRICE_EUR = os.getenv("SUB_SUPPORT_PRICE_EUR", "5")
+    SUB_TAROT_PRICE_EUR = os.getenv("SUB_TAROT_PRICE_EUR", "9")
+    SUB_ALL_PRICE_EUR = os.getenv("SUB_ALL_PRICE_EUR", "19")
     # Jede Antwort der KI kostet Geld: Fragen je Abo-Monat und je Einzelbericht,
     # dazu eine Obergrenze für die ganze Website und Tag.
-    SUB_MONTH_MESSAGES = int(os.getenv("SUB_MONTH_MESSAGES", "30"))
+    SUB_SUPPORT_MESSAGES = int(os.getenv("SUB_SUPPORT_MESSAGES", "30"))
+    SUB_TAROT_MESSAGES = int(os.getenv("SUB_TAROT_MESSAGES", "30"))
     SUB_ALL_MESSAGES = int(os.getenv("SUB_ALL_MESSAGES", "100"))
-    FOLLOWUP_QUESTIONS = int(os.getenv("FOLLOWUP_QUESTIONS", "5"))
+    # Chat zu einem einzeln bezahlten Bericht: Tage ab Fertigstellung und Fragen
+    CHAT_TAROT_DAYS = int(os.getenv("CHAT_TAROT_DAYS", "3"))
+    CHAT_TAROT_QUESTIONS = int(os.getenv("CHAT_TAROT_QUESTIONS", "5"))
+    CHAT_REPORT_DAYS = int(os.getenv("CHAT_REPORT_DAYS", "30"))
+    CHAT_REPORT_QUESTIONS = int(os.getenv("CHAT_REPORT_QUESTIONS", "20"))
     CONSULT_PER_DAY = int(os.getenv("CONSULT_PER_DAY", "500"))
 
     # --- Website (web_app.py, app/web/) ---

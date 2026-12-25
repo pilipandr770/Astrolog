@@ -4,6 +4,7 @@ Bericht steht. Name und Geburtsdatum der Numerologie gehen auch hier nicht an da
 Sprachmodell.
 """
 import json
+import time
 from datetime import date
 
 from app.config import Config
@@ -75,22 +76,50 @@ def context(reading: dict) -> str:
     )
 
 
-def left(reading: dict, user_id: int | None) -> dict:
-    """{"included", "subscription", "total"} — offene Fragen zu diesem Bericht."""
-    # Berichte aus dem Abo haben keine eigenen Fragen, sie zählen zum Abo
-    included = 0 if reading.get("redeemed_at") else max(
-        0, Config.FOLLOWUP_QUESTIONS - store.questions_included(reading["id"]))
+def window(service_name: str) -> tuple[int, int]:
+    """(Tage, Fragen) des Chats, den ein einzeln bezahlter Bericht enthält."""
+    if service_name == "tarot":
+        return Config.CHAT_TAROT_DAYS, Config.CHAT_TAROT_QUESTIONS
+    return Config.CHAT_REPORT_DAYS, Config.CHAT_REPORT_QUESTIONS
+
+
+def open_until(reading: dict) -> int:
+    return (reading["ready_at"] or reading["updated_at"]) + window(reading["service"])[0] * 86400
+
+
+def _own_chat(reading: dict) -> bool:
+    # Berichte aus dem Abo haben keinen eigenen Chat, ihre Fragen zählen zum Abo
+    return not reading["redeemed_at"] and time.time() < open_until(reading)
+
+
+def _subscription(reading: dict, user_id: int | None) -> dict | None:
     subscription = membership.active(user_id)
+    if subscription and membership.covers_chat(subscription, reading["service"]):
+        return subscription
+    return None
+
+
+def left(reading: dict, user_id: int | None) -> dict:
+    """Offene Fragen zu diesem Bericht: "total", davon "included" bis "until";
+    "expired", wenn die enthaltene Chat-Zeit vorbei ist."""
+    included = 0
+    if _own_chat(reading):
+        included = max(0, window(reading["service"])[1] - store.questions_included(reading["id"]))
+    subscription = _subscription(reading, user_id)
     paid = membership.messages_left(subscription) if subscription else 0
-    return {"included": included, "subscription": paid, "total": included + paid}
+    return {
+        "included": included, "total": included + paid,
+        "until": open_until(reading) if included else None,
+        "expired": not reading["redeemed_at"] and time.time() >= open_until(reading),
+    }
 
 
 def _reserve(reading: dict, user_id: int | None, question: str) -> int:
     message_id = None
-    if not reading.get("redeemed_at"):
-        message_id = store.add_included_question(reading["id"], question, Config.FOLLOWUP_QUESTIONS)
+    if _own_chat(reading):
+        message_id = store.add_included_question(reading["id"], question, window(reading["service"])[1])
     if not message_id:
-        subscription = membership.active(user_id)
+        subscription = _subscription(reading, user_id)
         if subscription:
             message_id = store.add_subscription_question(
                 reading["id"], question, subscription, membership.message_limit(subscription["plan"]))

@@ -98,6 +98,10 @@ def _remember(reading_id: str) -> None:
     session.permanent = True
 
 
+def _moment(timestamp: int) -> str:
+    return datetime.fromtimestamp(timestamp, ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
+
+
 def _money(lang: str, cents: int) -> str:
     value = f"{cents / 100:.2f}"
     return value if lang == "en" else value.replace(".", ",")
@@ -277,9 +281,11 @@ def _chat(reading: dict) -> dict | None:
     if reading["status"] != "ready":
         return None
     error = request.args.get("ask", "")
+    left = consult.left(reading, session.get("user"))
     return {
         "messages": store.messages_of(reading["id"]),
-        "left": consult.left(reading, session.get("user"))["total"],
+        "left": left["total"], "expired": left["expired"],
+        "until": _moment(left["until"]) if left["until"] else "",
         "error": error if error in ASK_ERRORS else "",
         "draft": session.pop("draft", "") if error else "",
     }
@@ -290,7 +296,7 @@ def _member(reading: dict) -> dict:
     if reading["status"] not in ("drawn", "awaiting_payment"):
         return {}
     subscription = membership.active(session.get("user"))
-    if not subscription:
+    if not subscription or not membership.includes_readings(subscription, reading["service"]):
         return {}
     redeemable = membership.can_redeem(subscription, reading["service"])
     return {"redeem": redeemable, "used": not redeemable}
@@ -362,7 +368,8 @@ def reading(lang, reading_id):
         store.update_reading(reading_id, lang=lang, teaser=None)
         item = store.get_reading(reading_id)
     result = json.loads(item["interpretation"]) if item["interpretation"] else None
-    extra = {"chat": _chat(item), "member": _member(item)}
+    days, questions = consult.window(item["service"])
+    extra = {"chat": _chat(item), "member": _member(item), "included": {"days": days, "questions": questions}}
     if item["service"] == horoscope.JYOTISH:
         book = jyotish.present(result or jyotish.analyze(item), lang)
         return render_template(
@@ -428,7 +435,10 @@ def redeem(lang, reading_id):
         abort(400)
     item = _reading_or_404(reading_id)
     subscription = membership.active(session.get("user"))
-    if not subscription:
+    # erst prüfen: sonst würde eine offene Zahlungsseite geschlossen, ohne dass das Abo zahlt
+    if not subscription or not membership.can_redeem(subscription, item["service"]):
+        if subscription and membership.includes_readings(subscription, item["service"]):
+            return redirect(url_for("web.reading", lang=lang, reading_id=reading_id), code=303)
         abort(404)
 
     def back(error=""):
@@ -552,10 +562,6 @@ def _may_mail(email: str) -> bool:
 def _plans_page(lang: str, notice: str = "", status: int = 200, **more):
     user = _account()
     subscription = membership.current(user["id"]) if user else None
-    used = ""
-    if subscription:
-        names = store.redeemed_services(subscription, service.MAX_ATTEMPTS)
-        used = ", ".join(i18n.t(lang, f"service_{name}") for name in names)
 
     def day(timestamp: int) -> str:
         return datetime.fromtimestamp(timestamp, ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y")
@@ -566,11 +572,16 @@ def _plans_page(lang: str, notice: str = "", status: int = 200, **more):
         "price": _money(lang, membership.price_cents(key)) if membership.price_eur(key) else "",
         "messages": membership.message_limit(key),
     } for key in membership.PLANS]
+    singles = []
+    for name in ("tarot", numerology.SERVICE, horoscope.JYOTISH, horoscope.SERVICE):
+        days, questions = consult.window(name)
+        singles.append({"key": name, "price": _price(lang, name), "days": days, "questions": questions})
     return render_template(
-        "plans.html", user=user, plans=plans, subscription=subscription, notice=notice,
+        "plans.html", user=user, plans=plans, singles=singles, sales_open=service.sales_open(),
+        subscription=subscription, notice=notice,
         until=day(subscription["period_end"]) if subscription else "",
         messages_left=membership.messages_left(subscription) if subscription else 0,
-        used=used, followups=Config.FOLLOWUP_QUESTIONS,
+        readings_left=membership.readings_left(subscription) if subscription else {},
         email_login=mail.is_configured() or Config.WEB_DEV_MODE, **more,
     ), status
 
@@ -825,9 +836,10 @@ def legal(lang, page):
         f"legal_{page}.html", done=done, notice=notice,
         operator=Config.LEGAL_OPERATOR, tax_note=Config.LEGAL_TAX_NOTE, mail_ready=mail.is_configured(), draft=not Config.WEB_SALES_ENABLED, price=_price(lang),
         horoscope_price=_price(lang, horoscope.SERVICE), numerology_price=_price(lang, numerology.SERVICE),
-        followups=Config.FOLLOWUP_QUESTIONS,
-        plans=[{"key": key, "price": _money(lang, membership.price_cents(key)) if membership.price_eur(key) else "",
-                "messages": membership.message_limit(key)} for key in membership.PLANS],
+        tarot_chat=consult.window("tarot"), report_chat=consult.window(numerology.SERVICE),
+        plans=[{"key": key, "name": i18n.t("de", f"plan_{key}"), "messages": membership.message_limit(key),
+                "price": _money(lang, membership.price_cents(key)) if membership.price_eur(key) else ""}
+               for key in membership.PLANS],
     ), code
 
 

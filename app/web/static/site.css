@@ -160,7 +160,13 @@ img.reversed { transform: rotate(180deg); }
 .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.2rem; margin: 1.5rem 0 .5rem; }
 .plan, .current { padding: 1.2rem 1.4rem; border: 2px solid var(--ink); border-radius: 6px; }
 .current { margin: 1.5rem 0; background: #eadfbe; }
-.plan h2, .current h2 { margin-top: 0; }
+.plan h3, .current h2 { margin-top: 0; }
+.tariffs { overflow-x: auto; margin-bottom: 2rem; }
+.tariffs td { white-space: nowrap; }
+.tariffs table { width: 100%; border-collapse: collapse; }
+.tariffs th, .tariffs td { padding: .55rem .6rem; border-bottom: 1px solid #d9ccaa; text-align: left; vertical-align: top; }
+.tariffs thead th { border-bottom: 2px solid var(--ink); }
+@media (max-width: 40rem) { .tariffs { font-size: .9rem; } .tariffs th, .tariffs td { padding: .4rem .3rem; } }
 .legal h2 { font-size: 1.3rem; margin-top: 1.6em; }
 
 /* Horoskop: die Karte liegt wie das Blatt auf dem Tisch, ihre Linien zeichnen sich einmal */
