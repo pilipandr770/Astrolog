@@ -53,6 +53,16 @@ class Config:
     # leer: wie ein Horoskop
     NUMEROLOGY_PRICE_EUR = os.getenv("NUMEROLOGY_PRICE_EUR", "")
 
+    # Abos (app/web/membership.py). Ohne Preis wird ein Tarif nicht verkauft.
+    SUB_MONTH_PRICE_EUR = os.getenv("SUB_MONTH_PRICE_EUR", "")
+    SUB_ALL_PRICE_EUR = os.getenv("SUB_ALL_PRICE_EUR", "")
+    # Jede Antwort der KI kostet Geld: Fragen je Abo-Monat und je Einzelbericht,
+    # dazu eine Obergrenze für die ganze Website und Tag.
+    SUB_MONTH_MESSAGES = int(os.getenv("SUB_MONTH_MESSAGES", "30"))
+    SUB_ALL_MESSAGES = int(os.getenv("SUB_ALL_MESSAGES", "100"))
+    FOLLOWUP_QUESTIONS = int(os.getenv("FOLLOWUP_QUESTIONS", "5"))
+    CONSULT_PER_DAY = int(os.getenv("CONSULT_PER_DAY", "500"))
+
     # --- Website (web_app.py, app/web/) ---
     # Öffentliche Adresse; Zahlungs-Rücksprung und Login-Links werden NUR
     # daraus gebaut, nie aus dem Host-Header der Anfrage.

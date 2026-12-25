@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ t('legal_cancel') }}{% endblock %}
+
+{% block main %}
+<section class="paper page">
+  <h1>{{ t('legal_cancel') }}</h1>
+  {% if receipt %}
+    <p class="message" role="status">{{ t('cancel_done' if mail_ready else 'cancel_stored') }}</p>
+    <p class="pre">{{ receipt }}</p>
+  {% else %}
+    <p>{{ t('cancel_intro') }}</p>
+    {% if notice %}<p class="message" role="alert">{{ t(notice) }}</p>{% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label for="kind">{{ t('cancel_kind') }}</label>
+      <select id="kind" name="kind">
+        <option value="ordinary">{{ t('cancel_ordinary') }}</option>
+        <option value="extraordinary">{{ t('cancel_extraordinary') }}</option>
+      </select>
+      <label for="reason">{{ t('cancel_reason') }}</label>
+      <textarea id="reason" name="reason" rows="2" maxlength="500"></textarea>
+      <label for="name">{{ t('withdraw_name') }}</label>
+      <input id="name" name="name" required maxlength="120" autocomplete="name">
+      <label for="email">{{ t('withdraw_email') }}</label>
+      <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+      <label for="wanted">{{ t('cancel_wanted') }}</label>
+      <input id="wanted" name="wanted" maxlength="40">
+      <button class="button" type="submit">{{ t('btn_cancel_now') }}</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

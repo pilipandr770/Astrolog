@@ -61,6 +61,56 @@ def get_session(session_id: str):
     return stripe.checkout.Session.retrieve(session_id)
 
 
+def expire_session(session_id: str) -> None:
+    stripe.checkout.Session.expire(session_id)
+
+
+def create_subscription_session(
+    reference: str, success_url: str, cancel_url: str, price_eur: str, product_name: str, email: str,
+) -> dict:
+    """Monatlich wiederkehrende Zahlung (Stripe Billing), Preis aus den Einstellungen."""
+    session = stripe.checkout.Session.create(
+        mode="subscription",
+        line_items=[{
+            "price_data": {
+                "currency": "eur",
+                "unit_amount": price_cents(price_eur),
+                "recurring": {"interval": "month"},
+                "product_data": {"name": product_name},
+            },
+            "quantity": 1,
+        }],
+        customer_email=email,
+        allow_promotion_codes=True,
+        success_url=success_url,
+        cancel_url=cancel_url,
+        client_reference_id=reference,
+    )
+    return {"id": session.id, "url": session.url}
+
+
+def get_subscription(subscription_id: str) -> dict:
+    """{"status", "period_start", "period_end", "cancel_at_end"}"""
+    subscription = stripe.Subscription.retrieve(subscription_id)
+    # neuere API-Versionen führen den Zeitraum an der Position statt am Abo
+    holder = subscription if "current_period_end" in subscription else subscription["items"]["data"][0]
+    return {
+        "status": subscription["status"],
+        "period_start": holder["current_period_start"],
+        "period_end": holder["current_period_end"],
+        "cancel_at_end": bool(subscription["cancel_at_period_end"]),
+    }
+
+
+def set_cancel_at_period_end(subscription_id: str, value: bool) -> None:
+    stripe.Subscription.modify(subscription_id, cancel_at_period_end=value)
+
+
+def cancel_subscription(subscription_id: str) -> None:
+    """Sofort beenden — nur beim Löschen des Kontos."""
+    stripe.Subscription.cancel(subscription_id)
+
+
 def get_payment_status(session_id: str) -> str:
     """'paid' | 'unpaid' | 'no_payment_required' — siehe Stripe Checkout Session API."""
     session = get_session(session_id)

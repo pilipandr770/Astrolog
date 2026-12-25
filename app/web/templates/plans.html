@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ t('plans_title') }}{% endblock %}
+
+{% block main %}
+<section class="paper page">
+  <h1>{{ t('plans_title') }}</h1>
+  <p>{{ t('plans_intro').format(followups=followups) }}</p>
+  {% if notice %}<p class="message" role="status">{{ t(notice) }}</p>{% endif %}
+  {% if dev_link %}<p><a href="{{ dev_link }}">{{ t('dev_link') }}</a></p>{% endif %}
+
+  {% if subscription %}
+  <div class="current">
+    <h2>{{ t('plan_' ~ subscription.plan) }}</h2>
+    {% if subscription.status == 'past_due' %}
+    <p class="message">{{ t('plan_past_due') }}</p>
+    {% else %}
+    <p>{{ t('plan_ends' if subscription.cancel_at_end or subscription.source == 'grant' else 'plan_renews').format(date=until) }}</p>
+    <p>{{ t('plan_messages_left').format(n=messages_left) }}</p>
+    <p>{{ t('plan_used').format(list=used) if used else t('plan_unused') }}</p>
+    {% endif %}
+    {% if subscription.source == 'stripe' %}
+    <form method="post" action="{{ url_for('web.plan_change', lang=lang, action='resume' if subscription.cancel_at_end else 'cancel') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="button quiet" type="submit">{{ t('btn_plan_resume' if subscription.cancel_at_end else 'btn_plan_cancel') }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="plans">
+    {% for plan in plans %}
+    <article class="plan">
+      <h2>{{ t('plan_' ~ plan.key) }}</h2>
+      <ul>
+        <li>{{ t('plan_' ~ plan.key ~ '_readings') }}</li>
+        <li>{{ t('plan_messages').format(n=plan.messages) }}</li>
+      </ul>
+      {% if plan.on_sale %}
+      <p><strong>{{ t('plan_price').format(price=plan.price) }}</strong></p>
+      {% if user and not subscription %}
+      <form method="post" action="{{ url_for('web.plans', lang=lang) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="plan" value="{{ plan.key }}">
+        <label class="check"><input type="checkbox" name="terms" value="1" required> <span>{{ t('consent_terms') }}
+          <a href="{{ url_for('web.legal', lang=lang, page='agb') }}">{{ t('legal_terms') }}</a>,
+          <a href="{{ url_for('web.legal', lang=lang, page='datenschutz') }}">{{ t('legal_privacy') }}</a></span></label>
+        <label class="check"><input type="checkbox" name="digital" value="1" required> <span>{{ t('consent_subscription') }}</span></label>
+        <p class="hint">{{ t('plans_terms') }}</p>
+        <button class="button" type="submit">{{ t('btn_subscribe').format(price=plan.price) }}</button>
+      </form>
+      {% endif %}
+      {% else %}
+      <p class="muted">{{ t('plan_not_sold') }}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% if not user %}
+    <p class="hint">{{ t('plans_terms') }}</p>
+    {% if email_login %}
+    <h2>{{ t('plans_login_title') }}</h2>
+    <p>{{ t('plans_login_hint') }}</p>
+    <form method="post" action="{{ url_for('web.plans', lang=lang) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label for="email">{{ t('email_label') }}</label>
+      <input id="email" name="email" type="email" required autocomplete="email" maxlength="254">
+      <button class="button" type="submit">{{ t('btn_send_link') }}</button>
+    </form>
+    {% else %}
+    <p class="muted">{{ t('email_unavailable') }}</p>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

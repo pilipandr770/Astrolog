@@ -222,6 +222,8 @@ def run_once() -> None:
             store.move(reading["id"], "failed", "paid")
     for reading in store.readings_with_status("paid"):
         generate(reading["id"])
+    from app.web import membership   # membership nutzt dieses Modul
+    membership.run_once()
     store.purge_unpaid(UNPAID_KEPT_SECONDS)
 
 

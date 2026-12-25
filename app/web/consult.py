@@ -1,0 +1,120 @@
+"""
+Rückfragen an die KI zu einem fertigen Bericht. Grundlage ist nur, was in diesem
+Bericht steht. Name und Geburtsdatum der Numerologie gehen auch hier nicht an das
+Sprachmodell.
+"""
+import json
+from datetime import date
+
+from app.config import Config
+from app.web import horoscope, i18n, jyotish, membership, numerology, service, store
+
+QUESTION_LENGTH = (3, 600)
+HISTORY_KEPT = 12
+
+
+class NoQuota(Exception):
+    pass
+
+
+def _lines(*values) -> str:
+    return "\n".join(str(value) for value in values if value)
+
+
+def _sections(sections: list[dict]) -> str:
+    return "\n\n".join(_lines(
+        f"## {s.get('heading', s.get('id'))}",
+        " ".join(s.get("facts", [])),
+        *(f"Zitat ({q.get('ref') or q.get('source')}): {q['text']}" for q in s.get("quotes", [])),
+        s.get("translation") and f"Übersetzung: {s['translation']}",
+        s.get("for_you") and f"Erklärung im Bericht: {s['for_you']}",
+    ) for s in sections)
+
+
+def context(reading: dict) -> str:
+    """Der Bericht als Text, so wie ihn die Person gelesen hat."""
+    result = json.loads(reading["interpretation"])
+    lang = reading["lang"]
+    if reading["service"] == horoscope.SERVICE:
+        return "Dienst: Horoskop nach dem System Lal Kitab\n\n" + result["markdown"]
+
+    if reading["service"] == horoscope.JYOTISH:
+        book = jyotish.present(result, lang)
+        periods = "; ".join(f"{p['planet']} {p['start']}–{p['end']} ({p['mark']})" for p in book["antardashas"])
+        return _lines(
+            "Dienst: Jyotish-Horoskop (Brihat Jataka und Jataka Chandrika)", _sections(book["sections"]),
+            periods and f"Unterperioden: {periods}", book["next_maha"],
+            "Zusammenfassung: " + " ".join(book["summary"]), *book["key_points"],
+        )
+
+    if reading["service"] == numerology.SERVICE:
+        texts = result["model"]["texts"]
+        sections = [
+            {**numerology._for_model(block, result["calc"], lang), "heading": block["id"],
+             "facts": [numerology._for_model(block, result["calc"], lang)["facts"]], **texts.get(block["id"], {})}
+            for block in result["blocks"] if block["quotes"]
+        ]
+        return _lines(
+            "Dienst: Zahlen nach Cheiro's Book of Numbers",
+            f"Geburtszahl {result['calc']['birth_number']}, Namenszahl {result['calc']['name_number']}",
+            _sections(sections), "Zusammenfassung: " + result["model"]["summary"], *result["model"]["key_points"],
+        )
+
+    cards = []
+    for card, text in zip(service.spread_of(reading), result["cards"]):
+        cards.append(_lines(
+            f"## {card['number']}. {text['position_name']}: {text['card_name']}"
+            + (" (umgekehrt)" if card["reversed"] else ""),
+            f"Zitat (Waite): {card['meaning']}",
+            f"Übersetzung: {text['translation']}", f"Erklärung im Bericht: {text['for_you']}",
+        ))
+    return _lines(
+        "Dienst: Tarot (A. E. Waite, The Pictorial Key to the Tarot)",
+        f"Frage an die Karten: {reading['question']}", "\n\n".join(cards),
+        "Zusammenfassung: " + result["summary"], *result["key_points"],
+    )
+
+
+def left(reading: dict, user_id: int | None) -> dict:
+    """{"included", "subscription", "total"} — offene Fragen zu diesem Bericht."""
+    # Berichte aus dem Abo haben keine eigenen Fragen, sie zählen zum Abo
+    included = 0 if reading.get("redeemed_at") else max(
+        0, Config.FOLLOWUP_QUESTIONS - store.questions_included(reading["id"]))
+    subscription = membership.active(user_id)
+    paid = membership.messages_left(subscription) if subscription else 0
+    return {"included": included, "subscription": paid, "total": included + paid}
+
+
+def _reserve(reading: dict, user_id: int | None, question: str) -> int:
+    message_id = None
+    if not reading.get("redeemed_at"):
+        message_id = store.add_included_question(reading["id"], question, Config.FOLLOWUP_QUESTIONS)
+    if not message_id:
+        subscription = membership.active(user_id)
+        if subscription:
+            message_id = store.add_subscription_question(
+                reading["id"], question, subscription, membership.message_limit(subscription["plan"]))
+    if not message_id:
+        raise NoQuota()
+    return message_id
+
+
+def ask(reading: dict, user_id: int | None, question: str) -> None:
+    """Bucht die Frage, holt die Antwort. Scheitert die Antwort, zählt die Frage nicht."""
+    from app.services import claude_service
+
+    history = [{"role": m["role"], "content": m["text"]} for m in store.messages_of(reading["id"])][-HISTORY_KEPT:]
+    while history and history[0]["role"] != "user":
+        history.pop(0)
+    message_id = _reserve(reading, user_id, question)
+    try:
+        answer = claude_service.generate_consultation(
+            {"language": service.LANGUAGE_NAMES[reading["lang"]]},
+            context(reading), history, question,
+            today=date.today().strftime("%d.%m.%Y"),
+            lal_kitab=reading["service"] == horoscope.SERVICE,
+        )
+    except Exception:
+        store.delete_message(message_id)
+        raise
+    store.add_answer(message_id, answer)

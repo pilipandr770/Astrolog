@@ -1,6 +1,15 @@
 <section class="paper buy">
   <h2>{{ t('buy_title') }}</h2>
   <p>{{ t(buy_text) }}</p>
+  {% if member.redeem %}
+  <form method="post" action="{{ url_for('web.redeem', lang=lang, reading_id=reading.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p>{{ t('redeem_text') }}</p>
+    <button class="button" type="submit">{{ t('btn_redeem') }}</button>
+  </form>
+  {% elif member.used %}
+  <p>{{ t('redeem_used') }}</p>
+  {% endif %}
   {% if sales_open %}
   <p><strong>{{ t('price_line').format(price=price) }}</strong></p>
   <form method="post" action="{{ url_for('web.checkout', lang=lang, reading_id=reading.id) }}">
@@ -15,7 +24,7 @@
     <label class="check"><input type="checkbox" name="digital" value="1" required> <span>{{ t('consent_digital') }}</span></label>
     <button class="button" type="submit">{{ t('btn_buy').format(price=price) }}</button>
   </form>
-  {% else %}
+  {% elif not member.redeem %}
   <p class="muted">{{ t('sales_closed') }}</p>
   {% endif %}
 </section>

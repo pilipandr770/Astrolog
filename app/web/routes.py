@@ -21,7 +21,7 @@ from flask import (
 
 from app.config import Config
 from app.services import tarot
-from app.web import horoscope, i18n, jyotish, mail, numerology, service, store
+from app.web import consult, horoscope, i18n, jyotish, mail, membership, numerology, service, store
 
 logger = logging.getLogger(__name__)
 web = Blueprint("web", __name__)
@@ -38,6 +38,8 @@ CLOUDFLARE_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
 ).split())
 KEPT_IN_BROWSER = 20
 LEGAL_PAGES = ("impressum", "datenschutz", "agb", "widerruf")
+# nur diese Meldungen kommen aus der Adresszeile auf die Seite
+ASK_ERRORS = ("error_session", "error_ask", "error_limit", "error_quota", "error_ask_failed")
 
 
 # --- Hilfen ---------------------------------------------------------------
@@ -96,9 +98,13 @@ def _remember(reading_id: str) -> None:
     session.permanent = True
 
 
-def _price(lang: str, product: str = "tarot") -> str:
-    value = f"{service.price_cents(product) / 100:.2f}"
+def _money(lang: str, cents: int) -> str:
+    value = f"{cents / 100:.2f}"
     return value if lang == "en" else value.replace(".", ",")
+
+
+def _price(lang: str, product: str = "tarot") -> str:
+    return _money(lang, service.price_cents(product))
 
 
 def _cards(reading: dict, lang: str) -> list[dict]:
@@ -266,6 +272,30 @@ def _numerology_page(lang):
 
 # --- Legung -------------------------------------------------------------------
 
+def _chat(reading: dict) -> dict | None:
+    """Rückfragen gibt es zu fertigen Berichten."""
+    if reading["status"] != "ready":
+        return None
+    error = request.args.get("ask", "")
+    return {
+        "messages": store.messages_of(reading["id"]),
+        "left": consult.left(reading, session.get("user"))["total"],
+        "error": error if error in ASK_ERRORS else "",
+        "draft": session.pop("draft", "") if error else "",
+    }
+
+
+def _member(reading: dict) -> dict:
+    """Ob diese Legung aus dem Abo erstellt werden kann."""
+    if reading["status"] not in ("drawn", "awaiting_payment"):
+        return {}
+    subscription = membership.active(session.get("user"))
+    if not subscription:
+        return {}
+    redeemable = membership.can_redeem(subscription, reading["service"])
+    return {"redeem": redeemable, "used": not redeemable}
+
+
 @web.get(f"/{LANG}/tarot")
 def table(lang):
     reading = store.get_reading(request.args.get("r", ""))
@@ -332,13 +362,14 @@ def reading(lang, reading_id):
         store.update_reading(reading_id, lang=lang, teaser=None)
         item = store.get_reading(reading_id)
     result = json.loads(item["interpretation"]) if item["interpretation"] else None
+    extra = {"chat": _chat(item), "member": _member(item)}
     if item["service"] == horoscope.JYOTISH:
         book = jyotish.present(result or jyotish.analyze(item), lang)
         return render_template(
             "jyotish.html", reading=item, view=horoscope.view(item, lang), book=book, ready=bool(result),
             timeline=jyotish.timeline(item, (result or {}).get("today") or date.today().isoformat()),
             price=_price(lang, item["service"]), sales_open=service.sales_open(),
-            error=request.args.get("error", ""),
+            error=request.args.get("error", ""), **extra,
         )
     if item["service"] == numerology.SERVICE:
         return render_template(
@@ -346,20 +377,80 @@ def reading(lang, reading_id):
             born=horoscope.birth_day(horoscope.data_of(item)),
             book=numerology.present(result or numerology.analyze(item), lang), ready=bool(result),
             free_quotes=numerology.FREE_QUOTES, price=_price(lang, item["service"]),
-            sales_open=service.sales_open(), error=request.args.get("error", ""),
+            sales_open=service.sales_open(), error=request.args.get("error", ""), **extra,
         )
     if item["service"] == horoscope.SERVICE:
         title, report = horoscope.report_parts(result["markdown"]) if result else ("", None)
         return render_template(
             "horoscope.html", reading=item, view=horoscope.view(item, lang), title=title, report=report,
             price=_price(lang, item["service"]), sales_open=service.sales_open(),
-            error=request.args.get("error", ""),
+            error=request.args.get("error", ""), **extra,
         )
     return render_template(
         "reading.html", reading=item, cards=_cards(item, lang), result=result,
         price=_price(lang), sales_open=service.sales_open(), deal=request.args.get("deal") == "1",
-        error=request.args.get("error", ""), about=i18n.t(item["lang"], "pdf_about"),
+        error=request.args.get("error", ""), about=i18n.t(item["lang"], "pdf_about"), **extra,
     )
+
+
+@web.post(f"/{LANG}/reading/<reading_id>/ask")
+def ask(lang, reading_id):
+    item = _reading_or_404(reading_id)
+    if item["status"] != "ready":
+        abort(404)
+    question = request.form.get("question", "").strip()
+
+    def back(error=""):
+        if error:
+            session["draft"] = question[:consult.QUESTION_LENGTH[1]]
+        page = url_for("web.reading", lang=lang, reading_id=reading_id, ask=error or None, _anchor="consult")
+        return redirect(page, code=303)
+
+    if not _csrf_ok():
+        return back("error_session")
+    if not consult.QUESTION_LENGTH[0] <= len(question) <= consult.QUESTION_LENGTH[1]:
+        return back("error_ask")
+    if not (store.hit(f"ask:{_visitor()}", 60) and store.hit("ask:all", Config.CONSULT_PER_DAY)):
+        return back("error_limit")
+    try:
+        consult.ask(item, session.get("user"), question)
+    except consult.NoQuota:
+        return back("error_quota")
+    except Exception:
+        logger.exception("Rückfrage zur Legung %s fehlgeschlagen", reading_id)
+        return back("error_ask_failed")
+    return back()
+
+
+@web.post(f"/{LANG}/reading/<reading_id>/redeem")
+def redeem(lang, reading_id):
+    if not _csrf_ok():
+        abort(400)
+    item = _reading_or_404(reading_id)
+    subscription = membership.active(session.get("user"))
+    if not subscription:
+        abort(404)
+
+    def back(error=""):
+        return redirect(url_for("web.reading", lang=lang, reading_id=reading_id, error=error or None), code=303)
+
+    try:
+        if item["status"] == "awaiting_payment":
+            # Wurde inzwischen bezahlt? Sonst die offene Zahlungsseite schließen,
+            # damit nicht doppelt gezahlt wird.
+            service.check_payment(item, min_interval=0)
+            item = store.get_reading(reading_id)
+            if item["status"] == "awaiting_payment":
+                from app.services import stripe_service
+
+                if stripe_service.get_session(item["stripe_session_id"]).status == "open":
+                    stripe_service.expire_session(item["stripe_session_id"])
+                store.move(reading_id, "awaiting_payment", "drawn")
+    except Exception:
+        logger.exception("Abo-Einlösung für Legung %s: Zahlungsstand unbekannt", reading_id)
+        return back("error_payment")
+    membership.redeem(reading_id, subscription)
+    return back()
 
 
 @web.post(f"/{LANG}/reading/<reading_id>/teaser")
@@ -430,6 +521,169 @@ def pdf(lang, reading_id):
     return send_file(path, mimetype="application/pdf", as_attachment=True, download_name=name)
 
 
+# --- Abos ---------------------------------------------------------------------
+
+def _account() -> dict | None:
+    user = store.get_user(session["user"]) if session.get("user") else None
+    if session.get("user") and not user:
+        session.pop("user")
+    return user
+
+
+def _send_login_link(lang: str, email: str, next_page: str = "") -> str:
+    """Schickt den Anmeldelink; im Entwicklungsmodus ohne Mail steht er auf der Seite."""
+    link = url_for("web.login", lang=lang, token=store.create_login_token(email), next=next_page or None)
+    if mail.is_configured():
+        try:
+            mail.send(email, i18n.t(lang, "mail_login_subject"),
+                      i18n.t(lang, "mail_login_body").format(link=Config.WEB_BASE_URL + link))
+        except Exception:
+            logger.exception("Login-Mail konnte nicht gesendet werden")
+    elif Config.WEB_DEV_MODE and request.host.split(":")[0] in ("localhost", "127.0.0.1"):
+        return link
+    return ""
+
+
+def _may_mail(email: str) -> bool:
+    hashed = hashlib.sha256(email.encode()).hexdigest()[:24]
+    return store.hit(f"mail:{_visitor()}", 5) and store.hit(f"mail:{hashed}", 3)
+
+
+def _plans_page(lang: str, notice: str = "", status: int = 200, **more):
+    user = _account()
+    subscription = membership.current(user["id"]) if user else None
+    used = ""
+    if subscription:
+        names = store.redeemed_services(subscription, service.MAX_ATTEMPTS)
+        used = ", ".join(i18n.t(lang, f"service_{name}") for name in names)
+
+    def day(timestamp: int) -> str:
+        return datetime.fromtimestamp(timestamp, ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y")
+
+    plans = [{
+        "key": key,
+        "on_sale": membership.on_sale(key),
+        "price": _money(lang, membership.price_cents(key)) if membership.price_eur(key) else "",
+        "messages": membership.message_limit(key),
+    } for key in membership.PLANS]
+    return render_template(
+        "plans.html", user=user, plans=plans, subscription=subscription, notice=notice,
+        until=day(subscription["period_end"]) if subscription else "",
+        messages_left=membership.messages_left(subscription) if subscription else 0,
+        used=used, followups=Config.FOLLOWUP_QUESTIONS,
+        email_login=mail.is_configured() or Config.WEB_DEV_MODE, **more,
+    ), status
+
+
+@web.route(f"/{LANG}/plans", methods=["GET", "POST"])
+def plans(lang):
+    user = _account()
+    if request.method == "GET":
+        if user and request.args.get("done"):
+            membership.check_pending(user["id"])
+        return _plans_page(lang)
+    if not _csrf_ok():
+        return _plans_page(lang, "error_session", 400)
+
+    if not user:
+        # Ein Abo gibt es erst nach bestätigter Adresse: sonst könnte man mit
+        # einer fremden Adresse in ein fremdes Konto kaufen.
+        email = request.form.get("email", "").strip().lower()
+        if not (EMAIL.match(email) and len(email) <= 254):
+            return _plans_page(lang, "error_email", 422)
+        if not (mail.is_configured() or Config.WEB_DEV_MODE):
+            return _plans_page(lang, "email_unavailable", 422)
+        if not _may_mail(email):
+            return _plans_page(lang, "error_limit", 429)
+        return _plans_page(lang, "plans_link_sent", dev_link=_send_login_link(lang, email, "plans"))
+
+    plan = request.form.get("plan", "")
+    if plan not in membership.PLANS or not membership.on_sale(plan):
+        abort(404)
+    if not (request.form.get("terms") and request.form.get("digital")):
+        return _plans_page(lang, "error_consent", 422)
+    if membership.current(user["id"]):
+        return redirect(url_for("web.plans", lang=lang), code=303)
+    try:
+        return redirect(membership.start_checkout(user, plan, lang), code=303)
+    except Exception:
+        logger.exception("Abo-Checkout fehlgeschlagen")
+        return _plans_page(lang, "error_payment", 502)
+
+
+@web.post(f"/{LANG}/plans/<any(cancel,resume):action>")
+def plan_change(lang, action):
+    user = _account()
+    if not user or not _csrf_ok():
+        return redirect(url_for("web.plans", lang=lang), code=303)
+    subscription = membership.current(user["id"])
+    if subscription:
+        try:
+            membership.set_cancel(subscription, action == "cancel")
+        except Exception:
+            logger.exception("Abo %s: Kündigungsstand konnte nicht geändert werden", subscription["id"])
+            return _plans_page(lang, "error_cancel", 502)
+    return redirect(url_for("web.plans", lang=lang), code=303)
+
+
+@web.route(f"/{LANG}/kuendigen", methods=["GET", "POST"])
+def cancel_contract(lang):
+    """Kündigungsknopf nach § 312k BGB: ohne Anmeldung erreichbar. Gekündigt
+    wird zum Ende des bezahlten Zeitraums."""
+    receipt, notice, code = "", "", 200
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()[:120]
+        email = request.form.get("email", "").strip().lower()[:254]
+        kind = "extraordinary" if request.form.get("kind") == "extraordinary" else "ordinary"
+        reason = request.form.get("reason", "").strip()[:500]
+        wanted = request.form.get("wanted", "").strip()[:40]
+        if not _csrf_ok():
+            notice, code = "error_session", 400
+        elif not (name and EMAIL.match(email)):
+            notice, code = "error_email", 422
+        elif not store.hit(f"cancel:{_visitor()}", 5):
+            notice, code = "error_limit", 429
+        else:
+            store.add_cancellation(name, email, kind, reason, wanted)
+            receipt = _cancel_and_confirm(lang, name, email, kind, reason, wanted)
+    return render_template("cancel.html", receipt=receipt, notice=notice, mail_ready=mail.is_configured()), code
+
+
+def _cancel_and_confirm(lang: str, name: str, email: str, kind: str, reason: str, wanted: str) -> str:
+    """Kündigt die Abos zur Adresse (falls es welche gibt) und bestätigt den Eingang.
+    Zurück kommt die Erklärung zum Speichern. Ob es zu der Adresse ein Abo gibt,
+    verrät nur die E-Mail, nicht die Seite."""
+    logger.warning("Kündigung eingegangen (siehe Tabelle web_cancellations)")
+    user = store.find_user(email)
+    ends = 0
+    if user:
+        try:
+            ends = membership.cancel_all(user["id"])
+        except Exception:
+            logger.exception("Kündigung muss von Hand ausgeführt werden (Konto %s)", user["id"])
+    when = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
+
+    def text(result: str) -> str:
+        return i18n.t(lang, "mail_cancel_body").format(
+            name=name, when=when, kind=i18n.t(lang, f"cancel_{kind}"), reason=reason or "-",
+            wanted=wanted or i18n.t(lang, "cancel_earliest"), result=result,
+        ).strip()
+
+    if not mail.is_configured():
+        return text("")
+    if ends:
+        date = datetime.fromtimestamp(ends, ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y")
+        body = text(i18n.t(lang, "mail_cancel_done").format(date=date))
+    else:
+        body = text(i18n.t(lang, "mail_cancel_check"))
+    for recipient in (email, Config.MAIL_FROM):
+        try:
+            mail.send(recipient, i18n.t(lang, "mail_cancel_subject"), body)
+        except Exception:
+            logger.exception("Kündigungsbestätigung konnte nicht gesendet werden")
+    return text("")
+
+
 # --- Kundenbereich ------------------------------------------------------------
 
 def _cabinet(lang: str, **extra):
@@ -462,19 +716,8 @@ def cabinet(lang):
     if not (store.hit(f"mail:{_visitor()}", 5) and store.hit(f"mail:{hashed}", 3)):
         return _cabinet(lang, notice="error_limit"), 429
 
-    dev_link = ""
     # Nur an bekannte Adressen, aber immer dieselbe Antwort
-    if store.find_user(email):
-        token = store.create_login_token(email)
-        link = url_for("web.login", lang=lang, token=token)
-        if mail.is_configured():
-            try:
-                mail.send(email, i18n.t(lang, "mail_login_subject"),
-                          i18n.t(lang, "mail_login_body").format(link=Config.WEB_BASE_URL + link))
-            except Exception:
-                logger.exception("Login-Mail konnte nicht gesendet werden")
-        elif Config.WEB_DEV_MODE and request.host.split(":")[0] in ("localhost", "127.0.0.1"):
-            dev_link = link
+    dev_link = _send_login_link(lang, email) if store.find_user(email) else ""
     return _cabinet(lang, notice="link_sent", dev_link=dev_link)
 
 
@@ -486,7 +729,8 @@ def login(lang, token):
         if email:
             session["user"] = store.user_for_email(email, lang)
             session.permanent = True
-            return redirect(url_for("web.cabinet", lang=lang), code=303)
+            target = "web.plans" if request.args.get("next") == "plans" else "web.cabinet"
+            return redirect(url_for(target, lang=lang), code=303)
     return render_template("login.html", valid=bool(store.peek_login_token(token)))
 
 
@@ -504,6 +748,8 @@ def _exported(r: dict) -> dict:
         "status": r["status"],
         "interpretation": json.loads(r["interpretation"]) if r["interpretation"] else None,
         "price_cents": r["price_cents"], "consent_at": r["consent_at"],
+        "questions": [{"role": m["role"], "text": m["text"], "created_at": m["created_at"]}
+                      for m in store.messages_of(r["id"])],
     }
     if r["service"] in horoscope.SERVICES:
         data = horoscope.data_of(r)
@@ -526,7 +772,13 @@ def export(lang):
     if not user:
         abort(404)
     readings = [_exported(r) for r in store.readings_of(user["id"], [])]
-    response = jsonify({"email": user["email"], "created_at": user["created_at"], "readings": readings})
+    subscriptions = [
+        {key: s[key] for key in ("plan", "source", "status", "period_start", "period_end", "cancel_at_end",
+                                 "price_cents", "consent_at", "created_at")}
+        for s in store.subscriptions_of(user["id"])
+    ]
+    response = jsonify({"email": user["email"], "created_at": user["created_at"], "readings": readings,
+                        "subscriptions": subscriptions})
     response.headers["Content-Disposition"] = "attachment; filename=astrolog-data.json"
     return response
 
@@ -535,6 +787,11 @@ def export(lang):
 def delete_account(lang):
     if not _csrf_ok() or not session.get("user") or not request.form.get("confirm"):
         return redirect(url_for("web.cabinet", lang=lang), code=303)
+    try:
+        membership.end_all(session["user"])
+    except Exception:
+        logger.exception("Konto nicht gelöscht: Abo ließ sich nicht beenden")
+        return _cabinet(lang, notice="error_cancel"), 502
     for reading_id in store.delete_user(session["user"]):
         path = service.pdf_path(reading_id)
         if os.path.exists(path):
@@ -568,6 +825,9 @@ def legal(lang, page):
         f"legal_{page}.html", done=done, notice=notice,
         operator=Config.LEGAL_OPERATOR, tax_note=Config.LEGAL_TAX_NOTE, mail_ready=mail.is_configured(), draft=not Config.WEB_SALES_ENABLED, price=_price(lang),
         horoscope_price=_price(lang, horoscope.SERVICE), numerology_price=_price(lang, numerology.SERVICE),
+        followups=Config.FOLLOWUP_QUESTIONS,
+        plans=[{"key": key, "price": _money(lang, membership.price_cents(key)) if membership.price_eur(key) else "",
+                "messages": membership.message_limit(key)} for key in membership.PLANS],
     ), code
 
 

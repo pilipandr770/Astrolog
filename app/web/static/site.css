@@ -48,7 +48,7 @@ a { color: inherit; text-underline-offset: .18em; }
 .button.small { font-size: 1rem; padding: .4rem 1rem; }
 .button:disabled { opacity: .45; cursor: default; filter: none; transform: none; }
 label { display: block; font-weight: 600; margin: 1rem 0 .3rem; }
-input:not([type=checkbox]):not([type=hidden]), textarea { width: 100%; max-width: 34rem; font: 1.1rem/1.4 var(--serif); padding: .65rem .8rem; background: #fffdf6; color: var(--ink); border: 2px solid var(--ink); border-radius: 3px; }
+input:not([type=checkbox]):not([type=hidden]), textarea, select { width: 100%; max-width: 34rem; font: 1.1rem/1.4 var(--serif); padding: .65rem .8rem; background: #fffdf6; color: var(--ink); border: 2px solid var(--ink); border-radius: 3px; }
 textarea { resize: vertical; }
 form > .button { display: block; margin-top: 1.3rem; }
 .check { display: flex; gap: .7rem; align-items: flex-start; font-weight: 400; max-width: 40rem; }
@@ -150,6 +150,17 @@ img.reversed { transform: rotate(180deg); }
 @media (max-width: 34rem) { .services li { grid-template-columns: 1fr; } .services li > a, .services li > span { grid-column: 1; grid-row: auto; justify-self: start; margin-top: .6rem; } }
 .readings li { display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-top: 1px solid #d9ccaa; }
 .danger { margin-top: 2.5rem; }
+
+/* Rückfragen und Tarife */
+.chat { margin: 1.5rem 0; padding: 0; list-style: none; }
+.chat li { padding: .8rem 1rem; margin-bottom: .8rem; border: 1px solid #d9ccaa; border-radius: 6px; overflow-wrap: anywhere; }
+.chat li.user { margin-left: clamp(0rem, 8vw, 5rem); background: #fffdf6; }
+.chat li.assistant { margin-right: clamp(0rem, 8vw, 5rem); background: #eadfbe; }
+.chat p { margin: .2rem 0 0; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.2rem; margin: 1.5rem 0 .5rem; }
+.plan, .current { padding: 1.2rem 1.4rem; border: 2px solid var(--ink); border-radius: 6px; }
+.current { margin: 1.5rem 0; background: #eadfbe; }
+.plan h2, .current h2 { margin-top: 0; }
 .legal h2 { font-size: 1.3rem; margin-top: 1.6em; }
 
 /* Horoskop: die Karte liegt wie das Blatt auf dem Tisch, ihre Linien zeichnen sich einmal */

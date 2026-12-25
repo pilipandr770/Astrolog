@@ -110,11 +110,133 @@ def delete_user(user_id: int) -> list[str]:
     """Löscht Konto und Legungen, gibt die IDs der Legungen zurück (für die PDFs)."""
     ids = [r["id"] for r in _rows("SELECT id FROM web_readings WHERE user_id = ?", (user_id,))]
     user = get_user(user_id)
+    _execute("DELETE FROM web_messages WHERE reading_id IN (SELECT id FROM web_readings WHERE user_id = ?)",
+             (user_id,))
+    _execute("DELETE FROM web_subscriptions WHERE user_id = ?", (user_id,))
     _execute("DELETE FROM web_readings WHERE user_id = ?", (user_id,))
     if user:
         _execute("DELETE FROM web_login_tokens WHERE email = ?", (user["email"],))
     _execute("DELETE FROM web_users WHERE id = ?", (user_id,))
     return ids
+
+
+# --- Abos -----------------------------------------------------------------
+
+def _insert(sql: str, params) -> int | None:
+    """Id der neuen Zeile; None, wenn die Bedingung im INSERT nichts zuließ."""
+    with closing(get_connection()) as conn, conn:
+        cursor = conn.execute(sql, params)
+        return cursor.lastrowid if cursor.rowcount == 1 else None
+
+
+def create_subscription(user_id: int, plan: str, source: str, lang: str, **fields) -> int:
+    fields = {"user_id": user_id, "plan": plan, "source": source, "lang": lang,
+              "created_at": int(time.time()), **fields}
+    return _insert(
+        f"INSERT INTO web_subscriptions ({', '.join(fields)}) VALUES ({', '.join('?' for _ in fields)})",
+        tuple(fields.values()),
+    )
+
+
+def get_subscription(subscription_id: int) -> dict | None:
+    return _one("SELECT * FROM web_subscriptions WHERE id = ?", (subscription_id,))
+
+
+def subscriptions_of(user_id: int) -> list[dict]:
+    return _rows("SELECT * FROM web_subscriptions WHERE user_id = ? ORDER BY id DESC", (user_id,))
+
+
+def subscriptions_with_status(status: str) -> list[dict]:
+    return _rows("SELECT * FROM web_subscriptions WHERE status = ?", (status,))
+
+
+def update_subscription(subscription_id: int, **fields) -> None:
+    columns = ", ".join(f"{name} = ?" for name in fields)
+    _execute(f"UPDATE web_subscriptions SET {columns} WHERE id = ?", (*fields.values(), subscription_id))
+
+
+def move_subscription(subscription_id: int, from_status: str, to_status: str) -> bool:
+    return _execute("UPDATE web_subscriptions SET status = ? WHERE id = ? AND status = ?",
+                    (to_status, subscription_id, from_status)) == 1
+
+
+# Ein mit dem Abo erstellter Bericht zählt — außer er ist endgültig gescheitert.
+_COUNTS = "r.subscription_id = ? AND r.redeemed_at >= ? AND NOT (r.status = 'failed' AND r.attempts >= ?)"
+
+
+def redeem(reading_id: str, subscription: dict, per_service: bool, limit: int, max_attempts: int) -> bool:
+    """Bezahlt eine Legung aus dem Abo. Prüfen und Buchen in EINER Anweisung,
+    damit zwei gleichzeitige Klicks nicht doppelt abheben."""
+    now = int(time.time())
+    same_service = " AND r.service = web_readings.service" if per_service else ""
+    return _execute(
+        "UPDATE web_readings SET status = 'paid', user_id = ?, subscription_id = ?, redeemed_at = ?, "
+        "updated_at = ? WHERE id = ? AND status = 'drawn' AND "
+        f"(SELECT COUNT(*) FROM web_readings r WHERE {_COUNTS}{same_service}) < ?",
+        (subscription["user_id"], subscription["id"], now, now, reading_id,
+         subscription["id"], subscription["period_start"], max_attempts, limit),
+    ) == 1
+
+
+def redeemed_services(subscription: dict, max_attempts: int) -> list[str]:
+    rows = _rows(f"SELECT r.service FROM web_readings r WHERE {_COUNTS}",
+                 (subscription["id"], subscription["period_start"], max_attempts))
+    return [row["service"] for row in rows]
+
+
+# --- Rückfragen ---------------------------------------------------------------
+
+def messages_of(reading_id: str) -> list[dict]:
+    return _rows("SELECT * FROM web_messages WHERE reading_id = ? ORDER BY id", (reading_id,))
+
+
+def questions_included(reading_id: str) -> int:
+    return _one("SELECT COUNT(*) AS n FROM web_messages WHERE reading_id = ? AND role = 'user' "
+                "AND source = 'included'", (reading_id,))["n"]
+
+
+def questions_of_period(subscription: dict) -> int:
+    return _one("SELECT COUNT(*) AS n FROM web_messages WHERE subscription_id = ? AND role = 'user' "
+                "AND created_at >= ?", (subscription["id"], subscription["period_start"]))["n"]
+
+
+def add_included_question(reading_id: str, text: str, limit: int) -> int | None:
+    return _insert(
+        "INSERT INTO web_messages (reading_id, role, text, source, created_at) "
+        "SELECT ?, 'user', ?, 'included', ? WHERE (SELECT COUNT(*) FROM web_messages "
+        "WHERE reading_id = ? AND role = 'user' AND source = 'included') < ?",
+        (reading_id, text, int(time.time()), reading_id, limit),
+    )
+
+
+def add_subscription_question(reading_id: str, text: str, subscription: dict, limit: int) -> int | None:
+    return _insert(
+        "INSERT INTO web_messages (reading_id, role, text, source, subscription_id, created_at) "
+        "SELECT ?, 'user', ?, 'subscription', ?, ? WHERE (SELECT COUNT(*) FROM web_messages "
+        "WHERE subscription_id = ? AND role = 'user' AND created_at >= ?) < ?",
+        (reading_id, text, subscription["id"], int(time.time()),
+         subscription["id"], subscription["period_start"], limit),
+    )
+
+
+def add_answer(question_id: int, text: str) -> None:
+    _execute(
+        "INSERT INTO web_messages (reading_id, role, text, source, subscription_id, created_at) "
+        "SELECT reading_id, 'assistant', ?, source, subscription_id, ? FROM web_messages WHERE id = ?",
+        (text, int(time.time()), question_id),
+    )
+
+
+def delete_message(message_id: int) -> None:
+    _execute("DELETE FROM web_messages WHERE id = ?", (message_id,))
+
+
+def add_cancellation(name: str, email: str, kind: str, reason: str, wanted_date: str) -> None:
+    _execute(
+        "INSERT INTO web_cancellations (name, email, kind, reason, wanted_date, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (name, email, kind, reason, wanted_date, int(time.time())),
+    )
 
 
 # --- Login-Links: gespeichert wird nur der Hash, jeder gilt einmal -------

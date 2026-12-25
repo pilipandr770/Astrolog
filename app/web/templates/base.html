@@ -19,6 +19,7 @@
       <a href="{{ url_for('web.jyotish', lang=lang) }}">{{ t('nav_jyotish') }}</a>
       <a href="{{ url_for('web.lalkitab', lang=lang) }}">{{ t('nav_horoscope') }}</a>
       <a href="{{ url_for('web.numerology', lang=lang) }}">{{ t('nav_numerology') }}</a>
+      <a href="{{ url_for('web.plans', lang=lang) }}">{{ t('nav_plans') }}</a>
       <a href="{{ url_for('web.cabinet', lang=lang) }}">{{ t('nav_cabinet') }}</a>
     </nav>
     <ul class="langs">
@@ -37,6 +38,7 @@
       <li><a href="{{ url_for('web.legal', lang=lang, page='datenschutz') }}">{{ t('legal_privacy') }}</a></li>
       <li><a href="{{ url_for('web.legal', lang=lang, page='agb') }}">{{ t('legal_terms') }}</a></li>
       <li><a class="withdraw" href="{{ url_for('web.legal', lang=lang, page='widerruf') }}">{{ t('legal_withdrawal') }}</a></li>
+      <li><a class="withdraw" href="{{ url_for('web.cancel_contract', lang=lang) }}">{{ t('legal_cancel') }}</a></li>
     </ul>
   </footer>
 </body>

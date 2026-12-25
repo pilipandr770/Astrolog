@@ -106,6 +106,44 @@ CREATE TABLE IF NOT EXISTS web_usage (
     count INTEGER NOT NULL,
     PRIMARY KEY (key, day)
 );
+-- Abos (app/web/membership.py): source "stripe" oder "grant" (vom Betreiber vergeben)
+CREATE TABLE IF NOT EXISTS web_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    plan TEXT NOT NULL,
+    source TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    stripe_session_id TEXT,
+    stripe_subscription_id TEXT,
+    period_start INTEGER NOT NULL DEFAULT 0,
+    period_end INTEGER NOT NULL DEFAULT 0,
+    cancel_at_end INTEGER NOT NULL DEFAULT 0,
+    price_cents INTEGER,
+    consent_at INTEGER,
+    checked_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+-- Rückfragen zu einem Bericht; source sagt, aus welchem Kontingent die Frage kam
+CREATE TABLE IF NOT EXISTS web_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reading_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    text TEXT NOT NULL,
+    source TEXT NOT NULL,
+    subscription_id INTEGER,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS web_messages_reading ON web_messages (reading_id);
+CREATE TABLE IF NOT EXISTS web_cancellations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    reason TEXT,
+    wanted_date TEXT,
+    created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS web_withdrawals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -154,5 +192,8 @@ def init_db():
         _ensure_column(conn, "conversations", column, "TEXT")
     _ensure_column(conn, "web_readings", "service", "TEXT NOT NULL DEFAULT 'tarot'")
     _ensure_column(conn, "web_readings", "data", "TEXT")
+    # mit einem Abo erstellt: welches und wann (zählt für das Monatskontingent)
+    _ensure_column(conn, "web_readings", "subscription_id", "INTEGER")
+    _ensure_column(conn, "web_readings", "redeemed_at", "INTEGER")
     conn.commit()
     conn.close()

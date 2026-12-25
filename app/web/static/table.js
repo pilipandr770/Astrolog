@@ -93,6 +93,14 @@
     history.replaceState(null, "", location.pathname);
   }
 
+  // Eine Antwort dauert einige Sekunden: nicht zweimal senden
+  document.querySelectorAll("form[data-busy]").forEach((busy) => {
+    busy.addEventListener("submit", () => {
+      busy.querySelector("button").disabled = true;
+      busy.querySelector("[data-busy-note]").hidden = false;
+    });
+  });
+
   const teaser = document.querySelector("[data-teaser-url]");
   if (teaser) {
     fetch(teaser.dataset.teaserUrl, { method: "POST", headers: { "X-CSRF-Token": teaser.dataset.csrf, Accept: "application/json" } })
