@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS web_login_tokens (
 );
 CREATE TABLE IF NOT EXISTS web_readings (
     id TEXT PRIMARY KEY,
+    service TEXT NOT NULL DEFAULT 'tarot',
+    data TEXT,
     user_id INTEGER,
     lang TEXT NOT NULL,
     question TEXT NOT NULL,
@@ -150,5 +152,7 @@ def init_db():
     _ensure_column(conn, "conversations", "ai_notice_at", "TEXT")
     for column in ("tarot_question", "tarot_deck", "tarot_spread"):
         _ensure_column(conn, "conversations", column, "TEXT")
+    _ensure_column(conn, "web_readings", "service", "TEXT NOT NULL DEFAULT 'tarot'")
+    _ensure_column(conn, "web_readings", "data", "TEXT")
     conn.commit()
     conn.close()

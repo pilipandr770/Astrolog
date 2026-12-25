@@ -151,6 +151,30 @@ img.reversed { transform: rotate(180deg); }
 .danger { margin-top: 2.5rem; }
 .legal h2 { font-size: 1.3rem; margin-top: 1.6em; }
 
+/* Horoskop: die Karte liegt wie das Blatt auf dem Tisch, ihre Linien zeichnen sich einmal */
+.ask input + label { margin-top: 1rem; }
+.ask input + .check { margin-top: .6rem; }
+.kundli { width: min(100%, 26rem); margin: 1.5rem auto 2rem; }
+.kundli.empty { width: min(100%, 15rem); }
+.kundli svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 1rem 1.6rem rgba(5, 10, 25, .55)); }
+.table-page .scene .kundli.empty { transform: rotateX(34deg) rotateZ(-4deg); }
+.kundli rect, .kundli line, .kundli polygon { stroke-dasharray: 1700; animation: draw 1.8s ease-out both; }
+.kundli text { animation: appear .6s 1.2s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 1700; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } }
+.note { max-width: 34rem; margin: 0 auto; font-size: .95rem; opacity: .85; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.positions, .report table { width: 100%; border-collapse: collapse; margin-bottom: 1.4rem; }
+.positions th, .positions td, .report th, .report td { padding: .4rem .5rem; text-align: left; border-top: 1px solid #d9ccaa; }
+.glyph { width: 2.2rem; font-family: "DejaVu Sans", "Segoe UI Symbol", sans-serif; }
+.report h2 { margin-top: 1.8em; }
+@media (max-width: 30rem) {
+  .positions, .report table { font-size: .9rem; }
+  .positions th, .positions td, .report th, .report td { padding: .4rem .2rem; overflow-wrap: anywhere; }
+  .glyph { width: 1.4rem; }
+}
+.report blockquote { margin: 1.2em 0; padding-left: 1.2rem; border-left: 3px solid var(--yellow); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

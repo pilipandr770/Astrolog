@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ t('chart_title') }}{% endblock %}
+
+{% block main %}
+<section class="cloth table-page">
+  <h1>{{ title or t('chart_title') }}</h1>
+  <p class="lead">{{ view.date }}{% if view.time %}, {{ view.time }}{% endif %}, {{ view.place }}</p>
+  {% if reading.status == 'drawn' %}
+  <p class="book"><a href="{{ url_for('web.lalkitab', lang=lang, r=reading.id) }}">{{ t('change_data') }}</a></p>
+  {% endif %}
+
+  <div class="scene" data-tilt>
+    <div class="kundli" role="img" aria-label="{{ t('chart_alt') }}">{{ view.drawing }}</div>
+  </div>
+  {% if view.time_unknown %}<p class="note">{{ t('time_approx_note') }}</p>{% endif %}
+</section>
+
+{% if not report %}
+<section class="paper">
+  <h2>{{ t('positions_title') }}</h2>
+  <table class="positions">
+    <thead><tr><th><span class="sr">{{ t('col_symbol') }}</span></th><th>{{ t('col_planet') }}</th><th>{{ t('col_sign') }}</th><th>{{ t('col_degree') }}</th><th>{{ t('col_house') }}</th></tr></thead>
+    <tbody>
+      {% for row in view.rows %}
+      <tr><td class="glyph" aria-hidden="true">{{ row.glyph }}</td><td>{{ row.planet }}</td><td>{{ row.sign }}</td><td>{{ row.degree }}°</td><td>{{ row.house }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if report %}
+  <section class="paper report">
+    <p><a class="button" href="{{ url_for('web.pdf', lang=lang, reading_id=reading.id) }}">{{ t('btn_pdf') }}</a></p>
+    <p><strong>{{ t('calendar_in_pdf') }}</strong></p>
+    <p class="muted">{{ t('horoscope_about') }}</p>
+    {{ report }}
+  </section>
+
+{% elif reading.status in ('paid', 'generating', 'failed') %}
+  <section class="paper" data-status-url="{{ url_for('web.status', lang=lang, reading_id=reading.id) }}" data-status="{{ reading.status }}">
+    <h2>{{ t('generating_title') }}</h2>
+    <p role="status">{{ t('failed_text') if reading.status == 'failed' else t('horoscope_generating_text') }}</p>
+  </section>
+
+{% else %}
+  <section class="paper">
+    <h2>{{ t('first_look') }}</h2>
+    {% if reading.teaser %}
+      <p class="teaser">{{ reading.teaser }}</p>
+    {% else %}
+      <p class="teaser" role="status" data-teaser-url="{{ url_for('web.teaser', lang=lang, reading_id=reading.id) }}"
+         data-csrf="{{ csrf_token() }}" data-failed="{{ t('horoscope_teaser_unavailable') }}">{{ t('horoscope_teaser_loading') }}</p>
+    {% endif %}
+  </section>
+
+  {% set buy_text = 'horoscope_buy_text' %}
+  {% include "_buy.html" %}
+{% endif %}
+{% endblock %}

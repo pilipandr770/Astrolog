@@ -248,3 +248,23 @@ def compute_house_activation(houses: dict) -> dict:
             "awakening_planet_house": awakening_planet_data.get("house") if awakening_planet_data else None,
         }
     return activation
+
+
+def pick_teaser_findings(findings: list) -> list:
+    """
+    Wählt 1-2 Befunde für den kostenlosen Teaser aus (siehe Chat-Entscheidung:
+    "ein bis zwei lebendige Treffer aus der Karte", nicht die volle Liste).
+    Moon steht in Lal Kitab für Geist/Gemüt und wird bevorzugt einbezogen;
+    Sun/Jupiter als zweiter, meist positiv gefärbter Treffer.
+    """
+    by_planet = {f.planet: f for f in findings}
+    picks = []
+    moon = by_planet.get("Moon")
+    if moon:
+        picks.append(moon)
+    for planet in ("Sun", "Jupiter"):
+        candidate = by_planet.get(planet)
+        if candidate and candidate not in picks:
+            picks.append(candidate)
+            break
+    return picks[:2]

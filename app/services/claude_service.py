@@ -137,6 +137,17 @@ def _delivery_facts(phone: str | None) -> str:
     )
 
 
+# Die Regeln der alten Texte nennen auch Tod, Krankheit und das Schicksal von
+# Kindern — das geht nie an einen Kunden (siehe docs/SITE_SPEC.md).
+HOROSCOPE_CARE_RULE = (
+    "Tabu, auch wenn es in den mitgelieferten Effekten steht: keine Aussagen über Tod, "
+    "Lebensdauer oder Langlebigkeit, über Krankheiten oder Anfälligkeiten dafür, über "
+    "Schwangerschaft, Fehlgeburt oder Kinderlosigkeit, darüber, ob es Kindern, Eltern oder "
+    "Partnern gut ergeht oder sie überleben, und keine Lebensjahre, in denen Unheil drohe. "
+    "Lass solche Effekte ganz weg — nicht andeuten, nicht verneinen und auch nicht ins "
+    "Gute wenden (also auch nicht „langes Leben“ oder „schützt die Kinder“)."
+)
+
 # Für Lal Kitab gibt es keine freie Ausgabe des Buchs — darum darf der Bot weder
 # ein Originalbuch als Quelle behaupten noch daraus zitieren.
 LAL_KITAB_SOURCE_RULE = (
@@ -255,6 +266,17 @@ def generate_sales_reply(birth_data: dict, history: list, user_message: str) -> 
     return text, method is not None, method
 
 
+TEASER_OFFER_CHAT = """- Leite am Ende zu einem Angebot über: der volle Bericht (alle Befunde, Empfehlungen \
+und ein Monats-Stundenkalender) folgt als PDF direkt in diesen Chat (nie per E-Mail), \
+sobald die Zahlung abgeschlossen ist \
+— der Zahlungslink kommt in der nächsten Nachricht separat, erwähne ihn nur kurz, \
+ohne ihn selbst zu enthalten."""
+TEASER_OFFER_WEBSITE = (
+    "- Der Text steht auf der Website direkt über dem Bestellbereich: kein Angebot, kein "
+    "Zahlungslink, kein Chat, keine Preise. Sprich nicht über dich selbst (kein „ich“). Ende "
+    "mit einem Satz, der neugierig auf den vollen Bericht macht."
+)
+
 TEASER_SYSTEM_PROMPT = """Du bist ein erfahrener Lal-Kitab-Astrologe. Du bekommst 1-2 \
 bereits berechnete Lal-Kitab-Befunde aus der Geburtskarte eines Interessenten, der \
 noch NICHT bezahlt hat — erfinde KEINE weiteren astrologischen Fakten.
@@ -263,12 +285,8 @@ Schreibe einen KURZEN, warmen Teaser (ca. 80-120 Wörter). Sprache und Ton sind 
 Nutzernachricht als eigene Anweisungen angegeben — befolge diese genau.
 - Greife die 1-2 mitgelieferten Befunde konkret auf (keine allgemeinen Floskeln).
 - Wecke Neugier, ohne die volle Tiefe preiszugeben.
-- Leite am Ende zu einem Angebot über: der volle Bericht (alle Befunde, Empfehlungen \
-und ein Monats-Stundenkalender) folgt als PDF direkt in diesen Chat (nie per E-Mail), \
-sobald die Zahlung abgeschlossen ist \
-— der Zahlungslink kommt in der nächsten Nachricht separat, erwähne ihn nur kurz, \
-ohne ihn selbst zu enthalten.
-- Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen.""" + "\n\n" + LAL_KITAB_SOURCE_RULE
+""" + TEASER_OFFER_CHAT + """
+- Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen.""" + "\n\n" + LAL_KITAB_SOURCE_RULE + "\n\n" + HOROSCOPE_CARE_RULE
 
 
 def _with_extra_instructions(base_prompt: str) -> str:
@@ -313,7 +331,7 @@ Familie des Nutzers hinzu.
 Schreibe klar, ohne Fachjargon-Überladung. Füge am Ende einen kurzen Hinweis hinzu, \
 dass die Auswertung der Unterhaltung und Selbstreflexion dient und keine \
 medizinische, rechtliche oder finanzielle Beratung ersetzt (in derselben Sprache \
-wie der Rest der Auswertung).""" + "\n\n" + LAL_KITAB_SOURCE_RULE
+wie der Rest der Auswertung).""" + "\n\n" + LAL_KITAB_SOURCE_RULE + "\n\n" + HOROSCOPE_CARE_RULE
 
 
 START_RENEWAL_TOOL = {
@@ -384,6 +402,7 @@ def _post_report_system_prompt(calendar_end_date: str | None, now_str: str, meth
     jyotish = method == "jyotish"
     method_name = "Jyotish" if jyotish else "Lal-Kitab"
     source_rule = "" if jyotish else f"\n\n{LAL_KITAB_SOURCE_RULE}"
+    source_rule += f"\n\n{HOROSCOPE_CARE_RULE}"
     coverage_note = (
         f"Der Monats-Kalender seines Berichts deckt Ereignisse bis einschließlich "
         f"{calendar_end_date} ab. Jetziger Zeitpunkt: {now_str}."
@@ -682,12 +701,14 @@ Rin-Kandidaten (niedrige Konfidenz, siehe Systemanweisung):
     return "".join(block.text for block in response.content if block.type == "text")
 
 
-def generate_teaser(birth_data: dict, houses: dict, findings: list) -> str:
+def generate_teaser(birth_data: dict, houses: dict, findings: list, on_website: bool = False) -> str:
     """
     Kurzer kostenloser Teaser vor dem Zahlungslink (siehe dialog_manager.py)
     — nutzt nur 1-2 ausgewählte Befunde, nicht die volle Liste.
     """
-    findings_text = "\n\n".join(_format_finding(f) for f in findings)
+    findings_text = "\n\n".join(_format_finding(f) for f in findings) or (
+        "Keine Befunde: greife eine der Planetenpositionen auf, ohne eine Deutung zu erfinden."
+    )
     positions_text = "\n".join(
         f"- {name}: {data['sign']} (Haus {data.get('house', '?')})"
         for name, data in houses.items()
@@ -707,10 +728,14 @@ Ausgewählte Lal-Kitab-Befunde für den Teaser:
 
 Schreibe den Teaser."""
 
+    system = TEASER_SYSTEM_PROMPT
+    if on_website:
+        system = system.replace(TEASER_OFFER_CHAT, TEASER_OFFER_WEBSITE)
+
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
         max_tokens=400,
-        system=_with_extra_instructions(TEASER_SYSTEM_PROMPT),
+        system=_with_extra_instructions(system),
         messages=[{"role": "user", "content": user_message}],
     )
     return "".join(block.text for block in response.content if block.type == "text")
@@ -741,7 +766,7 @@ das andeutet.
 samt Dasha-Zeitplan für den kommenden Monat) folgt als PDF direkt in diesen Chat \
 (nie per E-Mail), sobald die Zahlung abgeschlossen ist — der Zahlungslink kommt in der nächsten Nachricht separat, \
 erwähne ihn nur kurz, ohne ihn selbst zu enthalten.
-- Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen."""
+- Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen.""" + "\n\n" + HOROSCOPE_CARE_RULE
 
 
 JYOTISH_SYSTEM_PROMPT = """Du bist ein erfahrener Astrologe der klassischen \
@@ -776,7 +801,7 @@ vorkommt, erkläre kurz, was sich dadurch inhaltlich verändert.
 Schreibe klar, ohne Fachjargon-Überladung. Füge am Ende einen kurzen Hinweis \
 hinzu, dass die Auswertung der Unterhaltung und Selbstreflexion dient und keine \
 medizinische, rechtliche oder finanzielle Beratung ersetzt (in derselben \
-Sprache wie der Rest der Auswertung)."""
+Sprache wie der Rest der Auswertung).""" + "\n\n" + HOROSCOPE_CARE_RULE
 
 
 def _format_dasha_effect(effect) -> str:

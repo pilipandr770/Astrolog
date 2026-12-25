@@ -36,6 +36,17 @@ def create_reading(lang: str, question: str, deck: str) -> str:
     return reading_id
 
 
+def create_horoscope(lang: str, service: str, data: str) -> str:
+    """Ein Horoskop beginnt mit fertig gerechneter Karte: Status "drawn" wie ein gelegtes Blatt."""
+    reading_id, now = secrets.token_urlsafe(16), int(time.time())
+    _execute(
+        "INSERT INTO web_readings (id, service, lang, question, status, data, created_at, updated_at) "
+        "VALUES (?, ?, ?, '', 'drawn', ?, ?, ?)",
+        (reading_id, service, lang, data, now, now),
+    )
+    return reading_id
+
+
 def get_reading(reading_id: str) -> dict | None:
     return _one("SELECT * FROM web_readings WHERE id = ?", (reading_id,))
 
@@ -60,10 +71,10 @@ def readings_with_status(status: str) -> list[dict]:
 
 
 def readings_of(user_id: int | None, ids: list[str]) -> list[dict]:
-    """Legungen mit gezogenen Karten: die des Kontos und die aus diesem Browser."""
+    """Gelegte Blätter und Horoskope: die des Kontos und die aus diesem Browser."""
     marks = ", ".join("?" for _ in ids) or "NULL"
     return _rows(
-        f"SELECT * FROM web_readings WHERE spread IS NOT NULL AND (user_id = ? OR id IN ({marks})) "
+        f"SELECT * FROM web_readings WHERE status != 'shuffled' AND (user_id = ? OR id IN ({marks})) "
         "ORDER BY created_at DESC",
         (user_id, *ids),
     )

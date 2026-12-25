@@ -44,3 +44,8 @@ def test_background_thread_uses_lahiri_ayanamsha():
     assert results == calculate_positions(*args)
     # Lahiri sidereal Moon for this moment; Fagan/Bradley would give 57.46
     assert abs(results["Moon"]["longitude"] - 58.34) < 0.05
+
+
+def test_ascendant_north_of_the_polar_circle():
+    positions = calculate_positions(1990, 5, 15, 9.0, lat=68.97, lon=33.09)  # Murmansk
+    assert 0 <= positions["Ascendant"]["longitude"] < 360

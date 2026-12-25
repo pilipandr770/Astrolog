@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import sqlite3
 import sys
 from types import SimpleNamespace
 
@@ -9,8 +10,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pytest
 
 from app.config import Config
-from app.services import claude_service, pdf_generator, stripe_service, tarot
-from app.web import create_web_app, i18n, mail, service, store
+from app.db import init_db
+from app.services import claude_service, geocoding, pdf_generator, stripe_service, tarot
+from app.web import create_web_app, horoscope, i18n, mail, service, store
 
 QUESTION = "Worauf sollte ich bei der Arbeit achten?"
 
@@ -107,7 +109,7 @@ def test_every_language_has_every_text():
 def test_pages_in_four_languages_and_security_headers(site):
     client = _client(site)
     for lang in i18n.LANGUAGES:
-        for path in ("", "tarot", "cabinet", "impressum", "datenschutz", "agb", "widerruf"):
+        for path in ("", "tarot", "lalkitab", "cabinet", "impressum", "datenschutz", "agb", "widerruf"):
             response = _get(client, f"/{lang}/{path}")
             assert response.status_code == 200, (lang, path)
             assert "script-src" not in response.headers["Content-Security-Policy"]
@@ -350,3 +352,167 @@ def test_visitor_address_behind_cloudflare(site):
     assert ip("104.16.1.1", "203.0.113.7") == "203.0.113.7"
     # direkt am Server vorbei an Cloudflare: der Kopf wird ignoriert
     assert ip("198.51.100.9", "203.0.113.7") == "198.51.100.9"
+
+
+# --- Horoskop -------------------------------------------------------------------
+
+BIRTH = {"birth_date": "1985-03-12", "birth_time": "14:30", "birth_place": "Frankfurt am Main, Deutschland"}
+FRANKFURT = {"lat": 50.11, "lon": 8.68, "tz_name": "Europe/Berlin",
+             "display_name": "Frankfurt am Main, Hessen, Deutschland"}
+
+
+@pytest.fixture()
+def horo(site, monkeypatch):
+    """Karte, Kalender und PDF rechnen echt; Ortssuche und Sprachmodell sind Attrappen."""
+    site.places, site.prompts = [], []
+
+    def geocode(place):
+        site.places.append(place)
+        if place == "Nirgendwo":
+            raise ValueError("unbekannt")
+        return dict(FRANKFURT)
+
+    def teaser(birth_data, houses, findings, on_website=False):
+        site.prompts.append((birth_data, on_website))
+        return f"Erster Blick auf {birth_data['language']}"
+
+    def interpretation(birth_data, houses, findings, **kwargs):
+        if site.broken:
+            return "  "
+        site.prompts.append((birth_data, kwargs))
+        return "# Deine Karte\n\n## Positionen\n\n| Planet | Haus |\n|---|---|\n| Mond | 4 |\n\n<script>x</script>"
+
+    monkeypatch.setattr(geocoding, "geocode_place", geocode)
+    monkeypatch.setattr(horoscope, "GEOCODE_PAUSE_SECONDS", 0)
+    monkeypatch.setattr(claude_service, "generate_teaser", teaser)
+    monkeypatch.setattr(claude_service, "generate_interpretation", interpretation)
+    monkeypatch.setattr(Config, "REPORT_PRICE_EUR", "9.99")
+    return site
+
+
+def _horoscope(client, lang="de", **changes):
+    return _post(client, f"/{lang}/lalkitab", **{**BIRTH, **changes})
+
+
+def _horoscope_id(response):
+    assert response.status_code == 303, response.get_data(as_text=True)
+    return response.headers["Location"].rsplit("/", 1)[1]
+
+
+def test_birth_form_shows_chart_and_positions_without_the_model(horo):
+    client = _client(horo)
+    for lang in i18n.LANGUAGES:
+        assert _get(client, f"/{lang}/lalkitab").status_code == 200
+    reading_id = _horoscope_id(_horoscope(client))
+    page = _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
+    assert "<svg" in page and "12.03.1985, 14:30, Frankfurt am Main, Hessen, Deutschland" in page
+    assert page.count('class="glyph"') == 9
+    assert "Häuser können abweichen" not in page
+    assert horo.prompts == []
+    assert _get(_client(horo), f"/de/reading/{reading_id}").status_code == 404
+
+
+def test_unknown_time_is_said_openly(horo):
+    client = _client(horo)
+    reading_id = _horoscope_id(_horoscope(client, birth_time="", time_unknown="1"))
+    assert "Häuser können abweichen" in _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"birth_date": "1850-01-01"}, "error_birth_date"),
+    ({"birth_date": "gestern"}, "error_birth_date"),
+    ({"birth_time": ""}, "error_birth_time"),
+    ({"birth_place": "x"}, "error_place"),
+    ({"birth_place": "Nirgendwo"}, "error_place_unknown"),
+])
+def test_wrong_birth_data_is_explained_and_kept_in_the_form(horo, changes, message):
+    response = _horoscope(_client(horo), **changes)
+    page = response.get_data(as_text=True)
+    assert response.status_code == 422 and i18n.t("de", message) in page
+    assert f'value="{changes.get("birth_place", BIRTH["birth_place"])}"' in page
+    assert horo.places == (["Nirgendwo"] if message == "error_place_unknown" else [])
+
+
+def test_birth_form_needs_csrf_and_has_a_daily_limit(horo):
+    client = _client(horo)
+    assert _horoscope(client, csrf="falsch").status_code == 400
+    for _ in range(20):
+        _horoscope_id(_horoscope(client))
+    assert _horoscope(client).status_code == 429
+    assert len(horo.places) == 20
+
+
+def test_changing_the_data_keeps_one_horoscope(horo):
+    client = _client(horo)
+    reading_id = _horoscope_id(_horoscope(client))
+    store.update_reading(reading_id, teaser="alt")
+    assert f'value="{BIRTH["birth_place"]}"' in _get(client, f"/de/lalkitab?r={reading_id}").get_data(as_text=True)
+    assert _horoscope_id(_horoscope(client, r=reading_id, birth_date="1990-01-01")) == reading_id
+    assert store.get_reading(reading_id)["teaser"] is None
+    # fremde Angaben werden weder angezeigt noch überschrieben
+    stranger = _client(horo)
+    assert f'value="{BIRTH["birth_place"]}"' not in _get(stranger, f"/de/lalkitab?r={reading_id}").get_data(as_text=True)
+    assert _horoscope_id(_horoscope(stranger, r=reading_id)) != reading_id
+    assert "1990" in store.get_reading(reading_id)["data"]
+
+
+def test_horoscope_teaser_uses_the_page_language_and_no_coordinates(horo):
+    client = _client(horo)
+    reading_id = _horoscope_id(_horoscope(client, lang="ru"))
+    response = _post(client, f"/ru/reading/{reading_id}/teaser")
+    assert response.get_json()["text"] == "Erster Blick auf Russisch"
+    birth_data, on_website = horo.prompts[0]
+    assert on_website and birth_data["birth_place"] == "Frankfurt am Main, Deutschland"
+    assert not {"birth_lat", "birth_lon", "typed_place"} & set(birth_data)
+
+
+def test_horoscope_purchase_report_pdf_cabinet_and_export(horo):
+    client = _client(horo)
+    reading_id = _horoscope_id(_horoscope(client))
+    assert "9,99" in _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
+    assert _buy(client, reading_id).status_code == 303
+    assert horo.sessions[0]["price_eur"] == "9.99"
+    assert "Lal Kitab" in horo.sessions[0]["product_name"]
+    horo.paid = True
+    service._last_check.clear()
+    assert _get(client, f"/de/reading/{reading_id}/status").get_json()["status"] == "ready"
+    page = _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
+    assert "<h1>Deine Karte</h1>" in page and "<td>Mond</td>" in page
+    assert "<script>x" not in page
+    assert horo.prompts[-1][1]["calendar_highlights"]
+    pdf_file = _get(client, f"/de/reading/{reading_id}/pdf")
+    assert pdf_file.data.startswith(b"%PDF") and "horoscope.pdf" in pdf_file.headers["Content-Disposition"]
+    assert horo.mails[-1][1] == "Dein Bericht ist fertig"
+    cabinet = _get(client, "/de/cabinet").get_data(as_text=True)
+    assert "Horoskop nach dem System Lal Kitab · 12.03.1985" in cabinet
+
+    other = _client(horo)
+    token = store.create_login_token("kunde@example.org")
+    _post(other, f"/de/login/{token}", csrf=_csrf(other))
+    entry = _get(other, "/de/export").get_json()["readings"][0]
+    assert entry["service"] == "lalkitab" and entry["birth"]["birth_date"] == "1985-03-12"
+
+
+def test_empty_model_answer_counts_as_failure(horo):
+    client = _client(horo)
+    reading_id = _horoscope_id(_horoscope(client))
+    _buy(client, reading_id)
+    horo.paid = horo.broken = True
+    service._last_check.clear()
+    assert _get(client, f"/de/reading/{reading_id}/status").get_json()["status"] == "failed"
+
+
+def test_old_database_gets_the_new_columns(tmp_path, monkeypatch):
+    path = str(tmp_path / "alt.db")
+    monkeypatch.setattr(Config, "DATABASE_PATH", path)
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE web_readings (id TEXT PRIMARY KEY, user_id INTEGER, lang TEXT NOT NULL, question TEXT NOT NULL,"
+        " status TEXT NOT NULL DEFAULT 'shuffled', deck TEXT, spread TEXT, teaser TEXT, interpretation TEXT,"
+        " stripe_session_id TEXT, consent_at INTEGER, price_cents INTEGER, attempts INTEGER NOT NULL DEFAULT 0,"
+        " created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
+    conn.execute("INSERT INTO web_readings (id, lang, question, created_at, updated_at) VALUES ('a', 'de', 'q', 1, 1)")
+    conn.commit()
+    conn.close()
+    init_db()
+    assert store.get_reading("a")["service"] == "tarot"

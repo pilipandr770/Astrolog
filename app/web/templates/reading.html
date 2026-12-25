@@ -80,26 +80,7 @@
     </figure>
   </section>
 
-  <section class="paper buy">
-    <h2>{{ t('buy_title') }}</h2>
-    <p>{{ t('buy_text') }}</p>
-    {% if sales_open %}
-    <p><strong>{{ t('price_line').format(price=price) }}</strong></p>
-    <form method="post" action="{{ url_for('web.checkout', lang=lang, reading_id=reading.id) }}">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      {% if error.startswith('error_') %}<p class="message" role="alert">{{ t(error) }}</p>{% endif %}
-      <label for="email">{{ t('email_label') }}</label>
-      <input id="email" name="email" type="email" required autocomplete="email" maxlength="254" aria-describedby="email-hint">
-      <p class="hint" id="email-hint">{{ t('email_hint') }}</p>
-      <label class="check"><input type="checkbox" name="terms" value="1" required> <span>{{ t('consent_terms') }}
-        <a href="{{ url_for('web.legal', lang=lang, page='agb') }}">{{ t('legal_terms') }}</a>,
-        <a href="{{ url_for('web.legal', lang=lang, page='datenschutz') }}">{{ t('legal_privacy') }}</a></span></label>
-      <label class="check"><input type="checkbox" name="digital" value="1" required> <span>{{ t('consent_digital') }}</span></label>
-      <button class="button" type="submit">{{ t('btn_buy').format(price=price) }}</button>
-    </form>
-    {% else %}
-    <p class="muted">{{ t('sales_closed') }}</p>
-    {% endif %}
-  </section>
+  {% set buy_text = 'buy_text' %}
+  {% include "_buy.html" %}
 {% endif %}
 {% endblock %}

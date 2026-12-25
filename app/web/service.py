@@ -1,5 +1,6 @@
 """
-Ablauf einer Legung auf der Website: Kostprobe, Bezahlung, Text, PDF.
+Ablauf einer Bestellung auf der Website (Tarot-Legung oder Horoskop): Kostprobe,
+Bezahlung, Text, PDF.
 
 claude_service, stripe_service und pdf_generator werden erst beim Aufruf
 importiert: WeasyPrint und die Astrologie-Module braucht der Seitenaufbau nicht.
@@ -12,7 +13,7 @@ import time
 
 from app.config import Config
 from app.services import tarot
-from app.web import i18n, mail, store
+from app.web import horoscope, i18n, mail, store
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +40,12 @@ def sales_open() -> bool:
     return Config.WEB_SALES_ENABLED and bool(Config.WEB_BASE_URL) and (mail.is_configured() or Config.WEB_DEV_MODE)
 
 
-def price_cents() -> int:
-    return round(float(Config.TAROT_PRICE_EUR.replace(",", ".")) * 100)
+def price_eur(service: str) -> str:
+    return Config.REPORT_PRICE_EUR if service == horoscope.SERVICE else Config.TAROT_PRICE_EUR
+
+
+def price_cents(service: str = "tarot") -> int:
+    return round(float(price_eur(service).replace(",", ".")) * 100)
 
 
 def spread_of(reading: dict) -> list[dict]:
@@ -66,7 +71,11 @@ def teaser(reading: dict) -> str:
 
     if reading.get("teaser"):
         return reading["teaser"]
-    text = claude_service.generate_tarot_teaser(_language(reading), reading["question"], _spread_for_model(reading)[0])
+    if reading["service"] == horoscope.SERVICE:
+        text = horoscope.teaser(reading, LANGUAGE_NAMES[reading["lang"]])
+    else:
+        first = _spread_for_model(reading)[0]
+        text = claude_service.generate_tarot_teaser(_language(reading), reading["question"], first)
     store.update_reading(reading["id"], teaser=text)
     return text
 
@@ -87,12 +96,12 @@ def start_checkout(reading: dict, email: str) -> str:
         phone=f"web:{reading['id']}",
         success_url=page,
         cancel_url=page,
-        price_eur=Config.TAROT_PRICE_EUR,
-        product_name=i18n.t(lang, "product_name"),
+        price_eur=price_eur(reading["service"]),
+        product_name=i18n.t(lang, "horoscope_product_name" if reading["service"] == horoscope.SERVICE else "product_name"),
     )
     store.update_reading(
         reading["id"], status="awaiting_payment", stripe_session_id=session["id"],
-        user_id=store.user_for_email(email, lang), consent_at=int(time.time()), price_cents=price_cents(),
+        user_id=store.user_for_email(email, lang), consent_at=int(time.time()), price_cents=price_cents(reading["service"]),
     )
     return session["url"]
 
@@ -118,21 +127,29 @@ def start_generation(reading_id: str) -> None:
     threading.Thread(target=generate, args=(reading_id,), daemon=True).start()
 
 
+def _make_tarot_report(reading: dict, path: str) -> dict:
+    from app.services import claude_service, pdf_generator
+
+    spread = _spread_for_model(reading)
+    result = claude_service.generate_tarot_reading(_language(reading), reading["question"], spread)
+    for card, text in zip(spread, result["cards"]):
+        text["position_name"], text["card_name"] = card["display_position"], card["display_name"]
+    pdf_generator.generate_tarot_report_pdf(
+        path, reading["question"], spread, result, i18n.t(reading["lang"], "pdf_about"),
+    )
+    return result
+
+
 def generate(reading_id: str) -> bool:
     if not store.move(reading_id, "paid", "generating"):
         return False
     reading = store.get_reading(reading_id)
     try:
-        from app.services import claude_service, pdf_generator
-
-        spread = _spread_for_model(reading)
-        result = claude_service.generate_tarot_reading(_language(reading), reading["question"], spread)
-        for card, text in zip(spread, result["cards"]):
-            text["position_name"], text["card_name"] = card["display_position"], card["display_name"]
         os.makedirs(reports_dir(), exist_ok=True)
-        pdf_generator.generate_tarot_report_pdf(
-            pdf_path(reading_id), reading["question"], spread, result, i18n.t(reading["lang"], "pdf_about"),
-        )
+        if reading["service"] == horoscope.SERVICE:
+            result = horoscope.make_report(reading, LANGUAGE_NAMES[reading["lang"]], pdf_path(reading_id))
+        else:
+            result = _make_tarot_report(reading, pdf_path(reading_id))
     except Exception:
         logger.exception("Legung %s konnte nicht erstellt werden", reading_id)
         store.update_reading(reading_id, status="failed", attempts=reading["attempts"] + 1)

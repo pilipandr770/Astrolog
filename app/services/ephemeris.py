@@ -77,7 +77,10 @@ def calculate_positions(year: int, month: int, day: int, hour: float, lat: float
     positions["Ketu"] = {"longitude": round(ketu_lon, 4), **degrees_to_sign(ketu_lon)}
 
     # Асцендент (Лагна) — нужен для расчёта домов (бхав)
-    houses = swe.houses_ex(jd, lat, lon, b"P", flags=swe.FLG_SIDEREAL)
+    # "W" (Ganzzeichen): gebraucht wird nur der Aszendent, und der ist in jedem
+    # Haussystem gleich. Placidus ("P") bricht nördlich des Polarkreises ab
+    # (z. B. Murmansk).
+    houses = swe.houses_ex(jd, lat, lon, b"W", flags=swe.FLG_SIDEREAL)
     ascendant = houses[1][0]  # ascmc[0] = Ascendant
     positions["Ascendant"] = {"longitude": round(ascendant, 4), **degrees_to_sign(ascendant)}
 

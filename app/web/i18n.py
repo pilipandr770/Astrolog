@@ -7,7 +7,7 @@ import json
 import os
 from functools import lru_cache
 
-from app.services import tarot
+from app.services import chart_svg, tarot
 
 LANGUAGES = ("de", "ru", "uk", "en")
 DEFAULT_LANGUAGE = "de"
@@ -71,3 +71,31 @@ def card_name(card_id: str, lang: str) -> str:
 
 def position_name(number: int, lang: str) -> str:
     return tarot.POSITION_NAMES[lang][number - 1]
+
+
+_PLANETS = {
+    "de": ["Sonne", "Mond", "Mars", "Merkur", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"],
+    "ru": ["Солнце", "Луна", "Марс", "Меркурий", "Юпитер", "Венера", "Сатурн", "Раху", "Кету"],
+    "uk": ["Сонце", "Місяць", "Марс", "Меркурій", "Юпітер", "Венера", "Сатурн", "Раху", "Кету"],
+    "en": ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"],
+}
+
+_SIGNS = {
+    "de": ["Widder", "Stier", "Zwillinge", "Krebs", "Löwe", "Jungfrau", "Waage", "Skorpion", "Schütze",
+           "Steinbock", "Wassermann", "Fische"],
+    "ru": ["Овен", "Телец", "Близнецы", "Рак", "Лев", "Дева", "Весы", "Скорпион", "Стрелец", "Козерог",
+           "Водолей", "Рыбы"],
+    "uk": ["Овен", "Телець", "Близнюки", "Рак", "Лев", "Діва", "Терези", "Скорпіон", "Стрілець", "Козеріг",
+           "Водолій", "Риби"],
+    "en": ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius",
+           "Capricorn", "Aquarius", "Pisces"],
+}
+
+
+def planet_name(planet: str, lang: str) -> str:
+    """planet — englischer Name wie in chart_svg.PLANET_ORDER."""
+    return _PLANETS[lang][chart_svg.PLANET_ORDER.index(planet)]
+
+
+def sign_name(sign_index: int, lang: str) -> str:
+    return _SIGNS[lang][sign_index]

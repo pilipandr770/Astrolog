@@ -10,7 +10,9 @@
 
   <h2>Welche Daten wir verarbeiten</h2>
   <ul>
-    <li>Deine Frage an die Karten und die gezogenen Karten, um die Legung zu erstellen.</li>
+    <li>Tarot: deine Frage an die Karten und die gezogenen Karten, um die Legung zu erstellen.</li>
+    <li>Horoskop: Geburtsdatum, Geburtszeit (falls bekannt) und Geburtsort, um die Karte zu berechnen und den
+      Bericht zu erstellen.</li>
     <li>Deine E-Mail-Adresse, um den Bericht zuzustellen und dich anzumelden.</li>
     <li>Zahlungsdaten verarbeitet Stripe. Wir sehen weder Karten- noch Kontonummern.</li>
     <li>Technische Daten beim Aufruf (IP-Adresse, Zeit) in den Server-Protokollen. Für Tageslimits speichern wir nur einen verkürzten Prüfwert der IP-Adresse.</li>
@@ -23,7 +25,10 @@
 
   <h2>Empfänger</h2>
   <ul>
-    <li>Anthropic (USA): schreibt die Texte. Übermittelt werden Frage und Karten, nicht deine E-Mail-Adresse.</li>
+    <li>Anthropic (USA): schreibt die Texte. Übermittelt werden beim Tarot Frage und Karten, beim Horoskop
+      Geburtsdatum, Geburtszeit, Geburtsort und die berechneten Planetenstände — nicht deine E-Mail-Adresse.</li>
+    <li>OpenStreetMap Foundation (Großbritannien, Ortssuche „Nominatim“): Unser Server sendet den eingegebenen
+      Geburtsort, um Koordinaten und Zeitzone zu finden. Deine IP-Adresse wird dabei nicht weitergegeben.</li>
     <li>Stripe: Zahlungsabwicklung.</li>
     <li>Hostinger: Betrieb des Servers.</li>
     <li>Cloudflare (USA): Namensauflösung und Weiterleitung des Datenverkehrs zum Schutz vor Angriffen; dabei wird auch deine IP-Adresse verarbeitet.</li>
@@ -34,8 +39,8 @@
 
   <h2>Speicherdauer</h2>
   <ul>
-    <li>Nicht bezahlte Legungen löschen wir nach 7 Tagen.</li>
-    <li>Bezahlte Legungen bleiben, bis du dein Konto im Kundenbereich löschst.</li>
+    <li>Nicht bezahlte Legungen und Horoskope löschen wir nach 7 Tagen.</li>
+    <li>Bezahlte Berichte bleiben, bis du dein Konto im Kundenbereich löschst.</li>
     <li>Rechnungs- und Zahlungsdaten bewahren wir so lange auf, wie es das Gesetz verlangt.</li>
   </ul>
 
@@ -45,7 +50,9 @@
     Löschung findest du auch direkt im Kundenbereich.</p>
 
   <h2>Einsatz von KI</h2>
-  <p>Übersetzung und Bezug zu deiner Frage schreibt eine KI. Die Zitate stammen wörtlich aus Waites Buch.
+  <p>Beim Tarot schreibt eine KI die Übersetzung und den Bezug zu deiner Frage; die Zitate stammen wörtlich
+    aus Waites Buch. Beim Horoskop werden die Planetenstände berechnet und die Deutung nach dem System
+    Lal Kitab von einer KI formuliert.
     Es findet keine Entscheidung mit rechtlicher Wirkung statt. Bitte nenne in deiner Frage keine
     Gesundheitsdaten und keine Namen anderer Personen.</p>
 </div>

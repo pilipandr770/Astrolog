@@ -291,3 +291,20 @@ def test_lal_kitab_is_never_presented_as_quoted_from_a_book():
     assert rule in lal_kitab and "Lal-Kitab-Astrologe" in lal_kitab
     jyotish = claude_service._post_report_system_prompt(None, "jetzt", "jyotish")
     assert rule not in jyotish and "Jyotish-Astrologe" in jyotish
+
+
+def test_every_horoscope_instruction_forbids_death_illness_and_children():
+    rule = claude_service.HOROSCOPE_CARE_RULE
+    prompts = [
+        claude_service.TEASER_SYSTEM_PROMPT, claude_service.SYSTEM_PROMPT,
+        claude_service.JYOTISH_TEASER_SYSTEM_PROMPT, claude_service.JYOTISH_SYSTEM_PROMPT,
+        claude_service._post_report_system_prompt(None, "heute", "lal_kitab"),
+        claude_service._post_report_system_prompt(None, "heute", "jyotish"),
+    ]
+    assert all(rule in prompt for prompt in prompts)
+
+
+def test_website_teaser_has_no_chat_offer():
+    website = claude_service.TEASER_SYSTEM_PROMPT.replace(
+        claude_service.TEASER_OFFER_CHAT, claude_service.TEASER_OFFER_WEBSITE)
+    assert "Zahlungslink kommt" not in website and claude_service.TEASER_OFFER_WEBSITE in website

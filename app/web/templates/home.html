@@ -46,13 +46,16 @@
       <p>{{ t('service_tarot_text') }}</p>
       <a class="button small" href="{{ url_for('web.table', lang=lang) }}">{{ t('status_here') }}</a>
     </li>
-    {% for key in ('jyotish', 'lalkitab') %}
     <li>
-      <h3>{{ t('service_' ~ key) }}</h3>
-      <p>{{ t('service_' ~ key ~ '_text') }}</p>
+      <h3>{{ t('service_lalkitab') }}</h3>
+      <p>{{ t('service_lalkitab_text') }}</p>
+      <a class="button small" href="{{ url_for('web.lalkitab', lang=lang) }}">{{ t('status_here') }}</a>
+    </li>
+    <li>
+      <h3>{{ t('service_jyotish') }}</h3>
+      <p>{{ t('service_jyotish_text') }}</p>
       {% if bot_url %}<a href="{{ bot_url }}" rel="noopener">{{ t('status_bot') }}</a>{% else %}<span class="muted">{{ t('status_bot') }}</span>{% endif %}
     </li>
-    {% endfor %}
     <li>
       <h3>{{ t('service_numerology') }}</h3>
       <p>{{ t('service_numerology_text') }}</p>

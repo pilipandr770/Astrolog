@@ -40,6 +40,7 @@ from app.services import (
     evolution_api,
     geocoding,
     jyotish,
+    lal_kitab,
     message_parser,
     messaging,
     natal_chart,
@@ -534,24 +535,7 @@ def _handle_style(phone: str, text: str, state: dict) -> None:
     _send_payment_link(phone, state, with_summary=True)
 
 
-def _pick_teaser_findings(findings: list) -> list:
-    """
-    Wählt 1-2 Befunde für den kostenlosen Teaser aus (siehe Chat-Entscheidung:
-    "ein bis zwei lebendige Treffer aus der Karte", nicht die volle Liste).
-    Moon steht in Lal Kitab für Geist/Gemüt und wird bevorzugt einbezogen;
-    Sun/Jupiter als zweiter, meist positiv gefärbter Treffer.
-    """
-    by_planet = {f.planet: f for f in findings}
-    picks = []
-    moon = by_planet.get("Moon")
-    if moon:
-        picks.append(moon)
-    for planet in ("Sun", "Jupiter"):
-        candidate = by_planet.get(planet)
-        if candidate and candidate not in picks:
-            picks.append(candidate)
-            break
-    return picks[:2]
+_pick_teaser_findings = lal_kitab.pick_teaser_findings
 
 
 def _send_teaser(phone: str, state: dict) -> None:
