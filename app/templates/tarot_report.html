@@ -13,20 +13,22 @@
     }
 
     /* --- eine Karte --- */
-    .reading-card { margin-top: 16pt; page-break-inside: avoid; }
-    .reading-card table.layout { margin: 0; font-size: 11.5pt; }
+    /* So bemessen, dass zwei Karten auf eine Seite passen (auch unter dem Quellenhinweis) */
+    .reading-card { margin-top: 11pt; page-break-inside: avoid; }
+    .reading-card table.layout { margin: 0; font-size: 10.5pt; line-height: 1.38; }
     .reading-card table.layout td { border: none; background: none; vertical-align: top; padding: 0; }
-    .reading-card td.picture { width: 40mm; }
-    .reading-card td.picture img { width: 34mm; border-radius: 1.5mm; }
+    .reading-card td.picture { width: 33mm; }
+    .reading-card td.picture img { width: 28mm; border-radius: 1.5mm; }
     .reading-card td.picture img.turned { transform: rotate(180deg); }
-    .reading-card h2 { margin: 0 0 6pt 0; font-size: 14.5pt; }
+    .reading-card h2 { margin: 0 0 4pt 0; padding-bottom: 2pt; font-size: 13pt; }
+    .reading-card p { margin: 0 0 2pt 0; }
     /* Blocksatz reißt in der schmalen Spalte große Lücken */
     .interpretation p { text-align: left; }
-    .position { font-size: 10pt; color: #8a7a5c; margin: -2pt 0 4pt 0; }
+    .reading-card p.position { font-size: 9.5pt; color: #8a7a5c; margin: -2pt 0 4pt 0; }
     .about { background: #f3e9d2; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 7pt 12pt; font-size: 10pt; }
     .about p { margin: 0; }
     .closing { page-break-before: always; }
-    .label { font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #a8905e; margin: 7pt 0 1pt 0; }
+    .label { font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #a8905e; margin: 4pt 0 0 0; }
     .quote { color: #6f6458; border-left: 2pt solid #c9a24a; padding-left: 8pt; }
     .source { margin-top: 18pt; font-size: 9.5pt; color: #6f6458; }
 {% endblock %}

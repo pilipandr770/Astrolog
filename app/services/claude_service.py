@@ -984,9 +984,10 @@ TAROT_READING_TOOL = {
                 "items": {
                     "type": "object",
                     "properties": {
-                        "position_name": {"type": "string", "description": "Name der Position, übersetzt, ohne Nummer"},
+                        "position_name": {"type": "string", "description": "Name der Position, ohne Nummer, direkt an die fragende Person gerichtet: Himself = 'Du selbst' "
+                        "(russisch 'Вы сами'), His house = 'Dein Umfeld' ('Ваше окружение'); nie 'der Mensch'"},
                         "card_name": {"type": "string", "description": "Nur der Kartenname, übersetzt, ohne Zusatz wie umgekehrt"},
-                        "position_meaning": {"type": "string", "description": "Ein kurzer Satz: was diese Position in der Legung bedeutet, nur nach dem Positionstext aus dem Buch"},
+                        "position_meaning": {"type": "string", "description": "Ein kurzer Satz, an die fragende Person gerichtet: was diese Position bedeutet, nur nach dem Positionstext aus dem Buch"},
                         "translation": {"type": "string", "description": "Getreue Übersetzung der Buchdeutung"},
                         "for_you": {"type": "string", "description": "2-4 Sätze: Deutung, Position und Frage"},
                     },
