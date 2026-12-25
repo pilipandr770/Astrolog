@@ -6,6 +6,7 @@ E-Mail-Adresse meldet NICHT an — dafür gibt es nur den Link per E-Mail.
 import glob
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import os
@@ -28,6 +29,13 @@ web = Blueprint("web", __name__)
 LANG = "<any(de,ru,uk,en):lang>"
 EMAIL = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]{2,}$")
 QUESTION_LENGTH = (10, 300)
+# https://www.cloudflare.com/ips/ — nur von dort darf CF-Connecting-IP gelten
+CLOUDFLARE_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
+    "173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 "
+    "190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 "
+    "104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 "
+    "2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32"
+).split())
 KEPT_IN_BROWSER = 20
 LEGAL_PAGES = ("impressum", "datenschutz", "agb", "widerruf")
 
@@ -45,9 +53,22 @@ def _csrf_ok() -> bool:
     return bool(session.get("csrf")) and hmac.compare_digest(sent.encode(), session["csrf"].encode())
 
 
+def _client_ip() -> str:
+    """Hinter dem Cloudflare-Proxy steht der Besucher in CF-Connecting-IP. Der
+    Kopf zählt nur, wenn die Verbindung wirklich von Cloudflare kommt — sonst
+    könnte ihn jeder selbst setzen und die Tageslimits umgehen."""
+    peer = request.remote_addr or ""
+    claimed = request.headers.get("CF-Connecting-IP", "").strip()
+    try:
+        address = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    return claimed if claimed and any(address in net for net in CLOUDFLARE_NETWORKS) else peer
+
+
 def _visitor() -> str:
     """Kennung für Tageslimits, ohne die IP-Adresse zu speichern."""
-    return hashlib.sha256(f"{Config.SECRET_KEY}{request.remote_addr}".encode()).hexdigest()[:24]
+    return hashlib.sha256(f"{Config.SECRET_KEY}{_client_ip()}".encode()).hexdigest()[:24]
 
 
 def _wants_json() -> bool:

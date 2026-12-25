@@ -337,3 +337,16 @@ def test_withdrawal_promises_no_mail_without_a_mail_server(site, monkeypatch):
     response = _post(_client(site), "/de/widerruf", name="Alex Muster", email="kunde@example.org")
     assert i18n.t("de", "withdraw_stored") in response.get_data(as_text=True)
     assert i18n.t("de", "withdraw_done") not in response.get_data(as_text=True)
+
+
+def test_visitor_address_behind_cloudflare(site):
+    from app.web import routes
+
+    def ip(peer, claimed):
+        with site.app.test_request_context(environ_base={"REMOTE_ADDR": peer},
+                                           headers={"CF-Connecting-IP": claimed}):
+            return routes._client_ip()
+
+    assert ip("104.16.1.1", "203.0.113.7") == "203.0.113.7"
+    # direkt am Server vorbei an Cloudflare: der Kopf wird ignoriert
+    assert ip("198.51.100.9", "203.0.113.7") == "198.51.100.9"

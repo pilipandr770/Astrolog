@@ -54,8 +54,8 @@ services:
     networks:
       - astrolog-net
 
-  # Website (app/web/), öffentlich unter astro.andrii-it.de (DNS bei Cloudflare,
-  # "DNS only", damit Traefik das Zertifikat holen kann).
+  # Website (app/web/), öffentlich unter astro.andrii-it.de hinter dem
+  # Cloudflare-Proxy. Zertifikat per DNS-Challenge (cfdns), die auch dann geht.
   web:
     build: .
     container_name: whatsapp-astrologer-bot-web
@@ -70,7 +70,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.astrolog-web.entrypoints=websecure"
       - "traefik.http.routers.astrolog-web.rule=Host(`astro.andrii-it.de`)"
-      - "traefik.http.routers.astrolog-web.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.astrolog-web.tls.certresolver=cfdns"
       - "traefik.http.services.astrolog-web.loadbalancer.server.port=5002"
     volumes:
       - ./data:/app/data
