@@ -96,6 +96,29 @@ ASTRO_METHODS = {
     },
 }
 
+# Ohne diese Angaben hat der Coach einem Kunden erfunden, das PDF sei per E-Mail
+# gekommen (der Bot kennt gar keine E-Mail-Adressen).
+NO_EMAIL_FACT = (
+    "Zustellung des Berichts (feste Tatsache, nichts dazuerfinden): Es wird nie etwas "
+    "per E-Mail verschickt, und dafür ist keine E-Mail-Adresse nötig."
+)
+CHAT_DELIVERY_FACT = (
+    " Der PDF-Bericht kommt als Datei direkt in diesen Chat."
+)
+
+
+def _delivery_facts(phone: str | None) -> str:
+    """Für den Coach nach Berichtsversand. Felix (felix:…) liefert nicht über den Chat."""
+    if (phone or "").startswith("felix:"):
+        return NO_EMAIL_FACT
+    return (
+        NO_EMAIL_FACT + CHAT_DELIVERY_FACT + " Du kannst in diesem Gespräch keine Datei "
+        "erneut senden oder neu erzeugen und versprichst das auch nicht. Findet der Kunde "
+        "das PDF nicht, bitte ihn, im Chatverlauf nach oben zu scrollen; hilft das nicht, "
+        "verweise auf den Kontakt im Impressum."
+    )
+
+
 START_INTAKE_TOOL = {
     "name": "start_intake",
     "description": (
@@ -153,6 +176,7 @@ Kalender/Ausblick für den kommenden Monat (Details je nach Methode, siehe oben)
 - Der Bericht kann in unterschiedlichem Ton geschrieben werden (warmherzig, \
 humorvoll, sachlich, romantisch) — z.B. auch als Geschenk für jemand anderen \
 gedacht (Partner, Familie, Freund).
+- {NO_EMAIL_FACT}{CHAT_DELIVERY_FACT}
 
 Wenn der Nutzer noch unsicher ist, welche Methode er möchte, hilf ihm mit dem \
 Unterschied (siehe oben) — dränge aber nicht auf eine bestimmte Wahl.
@@ -208,7 +232,8 @@ Nutzernachricht als eigene Anweisungen angegeben — befolge diese genau.
 - Greife die 1-2 mitgelieferten Befunde konkret auf (keine allgemeinen Floskeln).
 - Wecke Neugier, ohne die volle Tiefe preiszugeben.
 - Leite am Ende zu einem Angebot über: der volle Bericht (alle Befunde, Empfehlungen \
-und ein Monats-Stundenkalender) folgt als PDF, sobald die Zahlung abgeschlossen ist \
+und ein Monats-Stundenkalender) folgt als PDF direkt in diesen Chat (nie per E-Mail), \
+sobald die Zahlung abgeschlossen ist \
 — der Zahlungslink kommt in der nächsten Nachricht separat, erwähne ihn nur kurz, \
 ohne ihn selbst zu enthalten.
 - Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen."""
@@ -401,6 +426,7 @@ def generate_post_report_reply(
     messages = list(history) + [{"role": "user", "content": user_message}]
     system = _with_extra_instructions(
         f"{_post_report_system_prompt(calendar_end_date, now_str)}\n\n"
+        f"{_delivery_facts(birth_data.get('phone'))}\n\n"
         f"{_language_directive(birth_data)}\n\n"
         f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n"
         f"Der Bericht des Kunden (bereits erhalten):\n{report_context}"
@@ -677,8 +703,8 @@ der Nutzernachricht als eigene Anweisungen angegeben — befolge diese genau.
 das andeutet.
 - Wecke Neugier, ohne die volle Tiefe preiszugeben.
 - Leite am Ende zu einem Angebot über: der volle Bericht (vollständige Deutung \
-samt Dasha-Zeitplan für den kommenden Monat) folgt als PDF, sobald die Zahlung \
-abgeschlossen ist — der Zahlungslink kommt in der nächsten Nachricht separat, \
+samt Dasha-Zeitplan für den kommenden Monat) folgt als PDF direkt in diesen Chat \
+(nie per E-Mail), sobald die Zahlung abgeschlossen ist — der Zahlungslink kommt in der nächsten Nachricht separat, \
 erwähne ihn nur kurz, ohne ihn selbst zu enthalten.
 - Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen."""
 

@@ -260,3 +260,23 @@ def test_generate_jyotish_interpretation_handles_missing_effect():
 
     user_message = mock_create.call_args.kwargs["messages"][0]["content"]
     assert "Keine Deutung" in user_message
+
+
+def test_coach_and_sales_prompts_rule_out_email_delivery():
+    # the coach once told a customer the PDF had been sent by email
+    fake_response = _fake_sales_response(text="ok")
+
+    with patch.object(claude_service.settings, "get_setting", return_value=""), \
+         patch.object(claude_service.client.messages, "create", return_value=fake_response) as mock_create:
+        claude_service.generate_sales_reply({}, [], "Wie bekomme ich den Bericht?")
+        sales = mock_create.call_args.kwargs["system"]
+        claude_service.generate_post_report_reply({"phone": "tg:1"}, "Bericht", [], "PDF?")
+        chat = mock_create.call_args.kwargs["system"]
+        claude_service.generate_post_report_reply({"phone": "felix:abc"}, "Bericht", [], "PDF?")
+        felix = mock_create.call_args.kwargs["system"]
+
+    for prompt in (sales, chat, felix):
+        assert claude_service.NO_EMAIL_FACT in prompt
+    assert claude_service.CHAT_DELIVERY_FACT in sales
+    assert claude_service.CHAT_DELIVERY_FACT in chat
+    assert claude_service.CHAT_DELIVERY_FACT not in felix
