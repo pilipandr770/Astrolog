@@ -39,6 +39,9 @@ class Config:
     FELIX_API_TOKEN = os.getenv("FELIX_API_TOKEN", "")
 
     STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
+    # Voriges Stripe-Konto, nur noch zum Lesen: Umsätze von früher und damals
+    # verschickte Zahlungslinks. Leer, wenn nie das Konto gewechselt wurde.
+    STRIPE_OLD_SECRET_KEY = os.getenv("STRIPE_OLD_SECRET_KEY", "")
     STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "")
     REPORT_PRICE_EUR = os.getenv("REPORT_PRICE_EUR", "9.99")

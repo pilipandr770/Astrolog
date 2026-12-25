@@ -1,12 +1,15 @@
 """Umsatz aus Stripe (app/services/ledger.py) — Stripe selbst wird nachgebildet."""
 from types import SimpleNamespace
 
+from itertools import count
+
 import pytest
 
 from app.config import Config
-from app.services import ledger
+from app.services import ledger, stripe_service
 
 NOW = 1_798_200_000  # Dezember 2026
+numbers = count()
 
 
 class Listing:
@@ -18,8 +21,11 @@ class Listing:
 
 
 def session(url, cents, product, reference="tg:1", status="complete", paid="paid", mode="payment",
-            refunded=0, created=NOW, subscription=None):
+            refunded=0, created=NOW, subscription=None, code="", discount=0):
+    coupon = {"id": "c1", "name": code}
     return {
+        "id": f"cs_{next(numbers)}",
+        "total_details": {"amount_discount": discount, "breakdown": {"discounts": [{"discount": {"coupon": coupon}}]}},
         "success_url": url, "cancel_url": url, "status": status, "payment_status": paid, "mode": mode,
         "client_reference_id": reference, "amount_total": cents, "created": created, "subscription": subscription,
         "payment_intent": {"latest_charge": {"amount_refunded": refunded}},
@@ -30,16 +36,17 @@ def session(url, cents, product, reference="tg:1", status="complete", paid="paid
 @pytest.fixture
 def stripe_data(monkeypatch):
     monkeypatch.setattr(Config, "STRIPE_SECRET_KEY", "sk_test_x")
+    monkeypatch.setattr(Config, "STRIPE_OLD_SECRET_KEY", "")
     monkeypatch.setattr(Config, "TELEGRAM_BOT_USERNAME", "AstroBot")
     monkeypatch.setattr(Config, "BOT_WHATSAPP_NUMBER", "380000000000")
     monkeypatch.setattr(Config, "WEB_BASE_URL", "https://astro.example")
     monkeypatch.setattr(Config, "APP_BASE_URL", "")
     ledger._cache.update(at=0.0, payments=None)
-    data = SimpleNamespace(sessions=[], invoices={}, calls=0)
+    data = SimpleNamespace(sessions=[], old_sessions=[], invoices={}, calls=0)
 
-    def sessions(**kwargs):
+    def sessions(api_key, **kwargs):
         data.calls += 1
-        return Listing(data.sessions)
+        return Listing(data.old_sessions if api_key == "sk_old" else data.sessions)
 
     monkeypatch.setattr(ledger.stripe.checkout.Session, "list", sessions)
     monkeypatch.setattr(ledger.stripe.Invoice, "list",
@@ -70,7 +77,7 @@ def test_only_our_completed_and_paid_sessions_count(stripe_data):
 def test_every_paid_subscription_invoice_counts(stripe_data):
     stripe_data.sessions = [session("https://astro.example/de/plans?done=1", 1900, "Abo Alles inklusive",
                                     "web:sub:x", mode="subscription", subscription="sub_1")]
-    invoice = {"created": NOW, "amount_paid": 1900,
+    invoice = {"created": NOW, "amount_paid": 1900, "total_discount_amounts": [],
                "lines": {"data": [{"description": "1 × Abo «Alles» (at €19.00 / month)"}]}}
     stripe_data.invoices["sub_1"] = [invoice, {**invoice, "created": NOW - 31 * 86400}]
     payments, _ = ledger.load()
@@ -106,3 +113,32 @@ def test_cached_and_kept_when_stripe_fails(stripe_data, monkeypatch):
 def test_without_key_no_call(monkeypatch):
     monkeypatch.setattr(Config, "STRIPE_SECRET_KEY", "")
     assert ledger.load()[0] is None
+
+
+def test_both_accounts_and_promotion_codes(stripe_data, monkeypatch):
+    monkeypatch.setattr(Config, "STRIPE_OLD_SECRET_KEY", "sk_old")
+    stripe_data.sessions = [session("https://t.me/AstroBot", 750, "Goroskop Astrology", code="FELIX", discount=250),
+                            session("https://t.me/AstroBot", 300, "Persönliche Tarot-Legung (PDF)")]
+    stripe_data.old_sessions = [session("https://t.me/AstroBot", 900, "Goroskop Astrology", created=NOW - 86400)]
+    payments, _ = ledger.load()
+    assert [p["cents"] for p in payments] == [750, 300, 900]
+    book = ledger.summary(payments, now=NOW)
+    assert book["by_code"] == [{"name": "FELIX", "count": 1, "cents": 750}]
+    assert book["all"]["cents"] == 1950
+
+
+def test_links_from_the_previous_account_are_still_found(monkeypatch):
+    calls = []
+
+    def retrieve(session_id, api_key=None):
+        calls.append(api_key)
+        if api_key is None:
+            raise stripe_service.stripe.InvalidRequestError("No such session", "id", code="resource_missing")
+        return {"id": session_id}
+
+    monkeypatch.setattr(stripe_service.stripe.checkout.Session, "retrieve", retrieve)
+    monkeypatch.setattr(Config, "STRIPE_OLD_SECRET_KEY", "sk_old")
+    assert stripe_service.get_session("cs_1") == {"id": "cs_1"} and calls == [None, "sk_old"]
+    monkeypatch.setattr(Config, "STRIPE_OLD_SECRET_KEY", "")
+    with pytest.raises(stripe_service.stripe.InvalidRequestError):
+        stripe_service.get_session("cs_1")

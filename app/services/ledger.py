@@ -1,7 +1,8 @@
 """
 Umsatz der Astrolog-Dienste, direkt aus Stripe gelesen.
 
-Das Stripe-Konto nutzen auch andere Projekte: gezählt wird nur, was nach der
+Das Stripe-Konto nutzen auch andere Projekte (und nach einem Wechsel zählt
+auch das vorige Konto mit): gezählt wird nur, was nach der
 Zahlung an unsere Adressen zurückführt (Telegram-Bot, WhatsApp-Nummer,
 Website). So fehlt nichts, was das eigene Gedächtnis vergisst: eine zweite
 Bestellung im selben Chat, Abo-Verlängerungen, gelöschte Konten.
@@ -70,19 +71,39 @@ def _refunded(session) -> int:
     return charge["amount_refunded"] if charge else 0
 
 
+def _code(session) -> str:
+    """Name des eingelösten Aktionscodes, z. B. FELIX."""
+    details = session["total_details"]
+    if not details or not details["amount_discount"]:
+        return ""
+    coupons = [item["discount"]["coupon"] for item in details["breakdown"]["discounts"]]
+    return ", ".join(coupon["name"] or coupon["id"] for coupon in coupons)
+
+
+def _sessions():
+    """Alle Bezahlseiten beider Konten, jeweils mit dem Schlüssel ihres Kontos."""
+    seen = set()
+    for key in filter(None, (Config.STRIPE_SECRET_KEY, Config.STRIPE_OLD_SECRET_KEY)):
+        sessions = stripe.checkout.Session.list(
+            limit=100, api_key=key,
+            expand=["data.line_items", "data.payment_intent.latest_charge", "data.total_details.breakdown"])
+        for session in sessions.auto_paging_iter():
+            if session["id"] not in seen:
+                seen.add(session["id"])
+                yield key, session
+
+
 def _fetch() -> list[dict]:
     names = _product_names()
     payments = []
 
-    def add(when, channel, description, cents, refunded, customer):
+    def add(when, channel, description, cents, refunded, customer, code):
         # "1 × Name (at €9.00 / month)" bei Rechnungen: der bekannte Name genügt
         product = names.get(description) or next((v for k, v in names.items() if k in description), description)
         payments.append({"when": when, "channel": channel, "product": product or "?", "cents": cents,
-                         "refunded": refunded, "customer": customer})
+                         "refunded": refunded, "customer": customer, "code": code})
 
-    sessions = stripe.checkout.Session.list(
-        limit=100, expand=["data.line_items", "data.payment_intent.latest_charge"])
-    for session in sessions.auto_paging_iter():
+    for key, session in _sessions():
         channel = _channel(session["success_url"] or "")
         if not channel or session["status"] != "complete":
             continue
@@ -90,12 +111,14 @@ def _fetch() -> list[dict]:
         customer = "" if reference.startswith("web:") else reference
         if session["mode"] == "subscription":
             # jede bezahlte Monatsrechnung zählt, auch die Verlängerungen
-            invoices = stripe.Invoice.list(subscription=session["subscription"], status="paid", limit=100)
+            invoices = stripe.Invoice.list(subscription=session["subscription"], status="paid", limit=100,
+                                           api_key=key)
             for invoice in invoices.auto_paging_iter():
-                add(invoice["created"], channel, _description(invoice), invoice["amount_paid"], 0, customer)
+                add(invoice["created"], channel, _description(invoice), invoice["amount_paid"], 0, customer,
+                    _code(session) if invoice["total_discount_amounts"] else "")
         elif session["payment_status"] in PAID:
             add(session["created"], channel, _description(session), session["amount_total"],
-                _refunded(session), customer)
+                _refunded(session), customer, _code(session))
     return sorted(payments, key=lambda p: p["when"], reverse=True)
 
 
@@ -141,5 +164,6 @@ def summary(payments: list[dict], now: float | None = None) -> dict:
         "by_product": sorted(_group(payments, lambda p: p["product"]), key=lambda g: -g["cents"]),
         "by_channel": sorted(_group(payments, lambda p: p["channel"]), key=lambda g: -g["cents"]),
         "by_month": _group(payments, lambda p: month(p["when"]))[:12],
+        "by_code": _group([p for p in payments if p["code"]], lambda p: p["code"]),
         "recent": [{**p, "date": day(p["when"])} for p in payments[:50]],
     }

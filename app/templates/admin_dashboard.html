@@ -24,7 +24,7 @@
 
 {% if book %}
 {% for title, head, rows in [("Nach Dienst", "Dienst", book.by_product), ("Nach Kanal", "Kanal", book.by_channel),
-                             ("Nach Monat", "Monat", book.by_month)] %}
+                             ("Nach Monat", "Monat", book.by_month), ("Mit Aktionscode", "Code", book.by_code)] %}
 <div class="card">
   <h2 style="margin-top:0;">{{ title }}</h2>
   <table>
@@ -41,13 +41,13 @@
 <div class="card">
   <h2 style="margin-top:0;">Letzte Zahlungen</h2>
   <table>
-    <tr><th>Datum</th><th>Kanal</th><th>Dienst</th><th>Betrag</th><th>Kunde</th></tr>
+    <tr><th>Datum</th><th>Kanal</th><th>Dienst</th><th>Betrag</th><th>Code</th><th>Kunde</th></tr>
     {% for p in book.recent %}
     <tr><td>{{ p.date }}</td><td>{{ p.channel }}</td><td>{{ p.product }}</td>
       <td>{{ euro(p.cents) }}{% if p.refunded %} (erstattet {{ euro(p.refunded) }}){% endif %}</td>
-      <td>{{ p.customer or "—" }}</td></tr>
+      <td>{{ p.code or "—" }}</td><td>{{ p.customer or "—" }}</td></tr>
     {% else %}
-    <tr><td colspan="5">Noch keine Zahlungen.</td></tr>
+    <tr><td colspan="6">Noch keine Zahlungen.</td></tr>
     {% endfor %}
   </table>
 </div>

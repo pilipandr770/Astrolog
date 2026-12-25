@@ -57,12 +57,22 @@ def create_checkout_session(
     return {"id": session.id, "url": session.url}
 
 
+def _where_it_lives(call, session_id: str):
+    """Nach einem Kontowechsel: Links, die vom vorigen Konto verschickt wurden."""
+    try:
+        return call(session_id)
+    except stripe.InvalidRequestError as error:
+        if error.code != "resource_missing" or not Config.STRIPE_OLD_SECRET_KEY:
+            raise
+        return call(session_id, api_key=Config.STRIPE_OLD_SECRET_KEY)
+
+
 def get_session(session_id: str):
-    return stripe.checkout.Session.retrieve(session_id)
+    return _where_it_lives(stripe.checkout.Session.retrieve, session_id)
 
 
 def expire_session(session_id: str) -> None:
-    stripe.checkout.Session.expire(session_id)
+    _where_it_lives(stripe.checkout.Session.expire, session_id)
 
 
 def create_subscription_session(
