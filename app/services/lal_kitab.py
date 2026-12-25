@@ -26,6 +26,7 @@
 
 import os
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import List
 
 import yaml
@@ -101,11 +102,16 @@ class RinFinding:
     source: str | None = None
 
 
+# Gecacht: der Monatskalender fragt Regeln hunderte Male ab, das erneute Parsen
+# der YAML-Datei kostete pro Bericht über eine Minute. Die Ergebnisse sind
+# geteilt — nur lesen, nicht verändern.
+@lru_cache(maxsize=None)
 def load_rules(path: str = RULES_PATH) -> List[dict]:
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f) or []
 
 
+@lru_cache(maxsize=None)
 def load_rin_debts(path: str = RIN_PATH) -> List[dict]:
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}

@@ -1,7 +1,9 @@
 import sys
 import os
+from unittest.mock import patch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from app.services import lal_kitab
 from app.services.lal_kitab import (
     analyze,
     load_rules,
@@ -96,3 +98,12 @@ def test_compute_house_activation_side_dormancy():
     activation = compute_house_activation(houses)
     assert all(activation[h]["side_dormant"] for h in range(7, 13))
     assert all(not activation[h]["side_dormant"] for h in range(1, 7))
+
+
+def test_rule_file_is_parsed_only_once():
+    # the monthly calendar looks up rules hundreds of times
+    load_rules.cache_clear()
+    with patch.object(lal_kitab.yaml, "safe_load", wraps=lal_kitab.yaml.safe_load) as parse:
+        for house in range(1, 13):
+            lal_kitab.get_rule("Sun", house)
+    assert parse.call_count == 1
