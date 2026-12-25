@@ -1,0 +1,464 @@
+# Планеты в домах: дословные цитаты из Brihat Jataka, глава XX.
+#
+# Источник в общественном достоянии, перевод с санскрита N. Chidambaram Iyer
+# (1885). Каждый стих сверен со страницами скана. Опечатки набора 1885 года
+# (digrace, fiickleminded, occuppy, indinstinct, "person from will be")
+# оставлены как в книге: цитата должна совпадать с источником.
+#
+# Устройство файла:
+#   passages  — текст стихов и примечаний переводчика, каждый один раз;
+#   planets   — для пары «планета × дом» цитата: точный кусок из passage.
+#     signs    — оговорка книги для восходящего знака, заменяет общую цитату;
+#     note     — примечание переводчика к этому дому (другое чтение, пояснение);
+#     same_as  — книга не даёт своего текста, а отсылает к другой планете
+#                в том же доме;
+#     topics   — о чём в цитатах сказано такое, что сервис по своим правилам
+#                может не захотеть показывать: illness, disability, children,
+#                sexuality. Сами цитаты здесь не смягчены и не урезаны.
+#   general   — общие правила книги о силе результата (стихи 10 и 11).
+#
+# Не взято: примечание (b) к стиху 10 — в нём речь об опасности для жизни.
+# Раху и Кету в этой главе нет.
+
+source:
+  title: The Brihat Jataka of Varaha Mihira
+  translator: N. Chidambaram Iyer
+  year: 1885
+  publisher: Madras, Foster Press
+  chapter: "XX. On the Planets in the Bhavas"
+  url: https://archive.org/details/b2488442x
+  rights: public domain
+
+passages:
+  v1:
+    verse: 1
+    pages: [181]
+    text: >-
+      If at the time of birth of a person, the sun occupy the ascendant, the
+      person will be fond of fight, slow at work, without sight and without
+      mercy; but if Aries be the rising sign and the Sun occupy it the person
+      will be rich and afflicted with diseases of the eye; if Leo be the rising
+      sign and the Sun occupy it, he will be blind at night; if Libra be the
+      rising sign and the sun occupy it, the person will be blind and poor; if
+      Cancer be the rising sign and the Sun occupy it, he will have a mote in
+      his eye. If the Sun occupy the 2nd house from the ascendant, the person
+      will be greatly rich, will have his wealth carried away by the king and
+      will suffer from diseases in the face.
+  v2:
+    verse: 2
+    pages: [181]
+    text: >-
+      If at the time of birth, the Sun occupy the 3rd house from the ascendant,
+      the person will be intelligent and powerful; if he occupy the 4th house,
+      the person will be afflicted with grief and mental sufferings; if he
+      occupy the 5th house, he will have no sons and will be poor and if he
+      occupy the 6th house, the person will be powerful and be subjugated by
+      his enemy (a).
+  v2_note:
+    verse: 2
+    pages: [181]
+    text: >-
+      According to another reading, if the Sun occupy the 6th house from the
+      ascendant the person's enemies, will meet with ruin According to
+      Satyachariar such a person will be free from enemies, diseases and grief;
+      but the text has the support of Yavanachariar and Suckidhwaja.
+  v3:
+    verse: 3
+    pages: [181, 182]
+    text: >-
+      If at the time of birth of a person the Sun occupy the 7th house from the
+      ascendant, the person will suffer digrace at the hands of women; if he
+      occupy the 8th house, the person will have very few sons and will become
+      blind; if he occupy the 9th house, the person will have sons wealth and
+      comfort (a).; if he occupy the 10th house, the person will live in comfort
+      and will be powerful; if he occupy the 11th house the person will be very
+      rich and if he occupy the 12th house he will become an apostate.
+  v3_note:
+    verse: 3
+    pages: [182]
+    text: >-
+      According to another reading a person born with the Sun in the 9th house
+      will have neither sons nor wealth. Accordingly Satyachariar says that
+      such a person will do wicked deeds, will be afflicted with diseases and
+      will attain an humble position in life,
+  v4:
+    verse: 4
+    pages: [182]
+    text: >-
+      If at the time of birth of a person the Moon occupy the ascendant such
+      person will become dumb or mad or an idiot or blind or deaf; he will do
+      mean deeds or will become a slave; if the rising sign occupied by the
+      Moon be Cancer, Aries or Taurus the person will be rich, will have many
+      sons and will be wealthy respectively. If the Moon occuppy the 2nd house
+      from the ascendant, the person will be a man of a large family. If she
+      occupy the 3rd house, he will delight in torturing animals. If she occupy
+      the 4th or the 5th house, he will be in the full enjoyment of what the
+      houses signify (a). If she occupy the 6th house, the person from will be
+      of soft body, will have a dull appetite will be sparing in sexual union,
+      will be cruel and will be slow at work.
+  v4_note:
+    verse: 4
+    pages: [182]
+    text: >-
+      That is, if the Moon occupy the 4th house from the ascendant, the person
+      will be happy, will have kinsmen and houses, and will be learned; and if
+      she occupy the 5th house, the person will possess intelligence, sons and
+      the like.
+  v5:
+    verse: 5
+    pages: [182, 183]
+    text: >-
+      If at the time of birth the Moon occupy the 7th house from the ascendant,
+      the person will be jealous of the prosperity of other men and will be
+      lustful. If she occupy the 8th house, the person will be fiickleminded and
+      will be afflicted with diseases. If she occupy the 9th house the person
+      will be liked by all and will have sons, kinsmen and wealth. If she occupy
+      the 10th house, he will be successful in all places, will be virtuous,
+      wealthy, intelligent and valorous. If she occupy the 11th house, the
+      person will be famous and will gain wealth and the like and if she occupy
+      the 12th house from the ascendant, the person will be wicked and of
+      defective limbs.
+  v6_mars:
+    verse: 6
+    pages: [183]
+    text: >-
+      If at the time of birth of a person Mars occupy the ascendant, such person
+      will possess a wounded body; if he occupy the 2nd house, the person will
+      eat low meals; if he occupy the 9th house, the person will be a sinner and
+      if he occupy the remaining houses (a) he will produce the same effects as
+      the Sun in those places.
+  v6_mercury:
+    verse: 6
+    pages: [183]
+    text: >-
+      Again, if at the time of birth of a person Mercury occupy the ascendant
+      such person will be learned. If he occupy the 2nd house, the person will
+      be wealthy. If he occupy the 3rd house the person will be wicked. If he
+      occupy the 4th house, the person will be learned. If he occupy the 5th
+      house, he will be a minister under a king; if he occupy the 6th house, he
+      will have no enemies. If he occupy the 7th house, he will possess a
+      knowledge of law. If he occupy the 8th house, the person will be renowned
+      for his virtues. If he occupy the 9th, 10th, 11th and 12th houses he will
+      produce the same effects as the Sun in those places.
+  v7:
+    verse: 7
+    pages: [183, 184]
+    text: >-
+      If at the time of birth of a person Jupiter occupy the 12 signs from the
+      ascendant, such person will respectively be learned, of good speech, a
+      niggard, will live in comfort, will be intelligent, will have no enemies,
+      will possess qualities superior to those of his father, will do deeds
+      unsuited to his rank in life, will be a devotee, will be possessed of
+      wealth, will be full of gain and will do fearful deeds.
+  v8:
+    verse: 8
+    pages: [184]
+    text: >-
+      If at the time of birth of a person Venus occupy the ascendant, such
+      person will be skilled in acts of love and will live in great comfort; if
+      Venus occupy the 7th house, the person will be fond of quarrels and of
+      sexual union; if Venus occupy the 5th house the person will live in
+      comfort and if he occupy the remaining houses (a) the effects will be the
+      same as those of Jupiter in those places; but if Venus occupy sign Pisces
+      at the time of birth the person will become rich.
+  v9:
+    verse: 9
+    pages: [184]
+    text: >-
+      If at the time of birth of a person Saturn occupy the ascendant, such
+      person will be poor, will be afflicted with diseases and sexual passion,
+      will be dirty will suffer much from diseases while young, and will be of
+      indinstinct speech. But if the ascendant, occupied by Saturn, be Libra,
+      Sagittari, Capricorn, Aquarius or Pisces, the person will be as happy as a
+      king, will rule over a village or a town, will be learned and will possess
+      fine limbs. But if Saturn occupy any of the other houses (from the 2nd to
+      the 12th) the effects will be the same as those of the Sun in the same
+      places.
+  v10:
+    verse: 10
+    pages: [184]
+    text: >-
+      In determining the effects of the planets in the several houses from the
+      ascendant the nature of such houses shall be taken into account, that is,
+      whether the houses occupied by the several planets are their friendly
+      signs or inimical or neutral signs or their own houses or their exaltation
+      signs and the like (a). Again, according to Satyachariar, benefic planets
+      promote the bhavas while malefic ones reduce them; but in the cases of the
+      6th, 8th and 12th houses the reverse is the case (b)
+  v10_note_a:
+    verse: 10
+    pages: [185]
+    text: >-
+      That is if the houses occupied by the planets be their exaltation signs,
+      their friendly signs or their own houses the effects described will fully
+      come to pass; if such houses be their inimical signs the effects will fail
+      and if the houses be neutral signs, neither more nor less of the effects
+      described will come to pass. All this is according to Garga.
+  v11:
+    verse: 11
+    pages: [185]
+    text: >-
+      If the planets to which good effects have been assigned occupy their
+      exaltation signs such effects will fully come to pass. If they occupy
+      their Moolatrikona signs only three-fourths of such effects will come to
+      pass; if they occupy their own houses one-half of such effects will come
+      to pass; if they occupy their friendly signs one-quarter of such effects
+      will come to pass; if they occupy their inimical signs less than
+      one-quarter of such effects will come to pass and if the planets occupy
+      their depression signs or if they happen to be Astangata planets the good
+      effects described will wholly fail.
+  v11_note:
+    verse: 11
+    pages: [185, 186]
+    text: >-
+      If the effects be bad, then if the planets occupy their depression signs
+      or if they be Astangata planets, the evil effects will fully come to pass.
+      If they occupy their inimical signs, then three-fourths, if they occupy
+      their friendly signs, then one-half, if they occupy their own signs then
+      one-quarter, if they occupy their Moola Trikona signs, then less than a
+      quarter of the evil effects will come to pass. But if they occupy their
+      exaltation signs, the evil effects will fail
+
+general:
+  - v10
+  - v10_note_a
+  - v11
+  - v11_note
+
+planets:
+  Sun:
+    houses:
+      1:
+        passage: v1
+        quote: "the sun occupy the ascendant, the person will be fond of fight, slow at work, without sight and without mercy"
+        signs:
+          Aries: "if Aries be the rising sign and the Sun occupy it the person will be rich and afflicted with diseases of the eye"
+          Leo: "if Leo be the rising sign and the Sun occupy it, he will be blind at night"
+          Libra: "if Libra be the rising sign and the sun occupy it, the person will be blind and poor"
+          Cancer: "if Cancer be the rising sign and the Sun occupy it, he will have a mote in his eye"
+        topics: [disability, illness]
+      2:
+        passage: v1
+        quote: "If the Sun occupy the 2nd house from the ascendant, the person will be greatly rich, will have his wealth carried away by the king and will suffer from diseases in the face"
+        topics: [illness]
+      3:
+        passage: v2
+        quote: "the Sun occupy the 3rd house from the ascendant, the person will be intelligent and powerful"
+      4:
+        passage: v2
+        quote: "if he occupy the 4th house, the person will be afflicted with grief and mental sufferings"
+      5:
+        passage: v2
+        quote: "if he occupy the 5th house, he will have no sons and will be poor"
+        topics: [children]
+      6:
+        passage: v2
+        quote: "if he occupy the 6th house, the person will be powerful and be subjugated by his enemy"
+        note:
+          passage: v2_note
+          quote: "According to another reading, if the Sun occupy the 6th house from the ascendant the person's enemies, will meet with ruin According to Satyachariar such a person will be free from enemies, diseases and grief"
+        topics: [illness]
+      7:
+        passage: v3
+        quote: "the Sun occupy the 7th house from the ascendant, the person will suffer digrace at the hands of women"
+      8:
+        passage: v3
+        quote: "if he occupy the 8th house, the person will have very few sons and will become blind"
+        topics: [children, disability]
+      9:
+        passage: v3
+        quote: "if he occupy the 9th house, the person will have sons wealth and comfort"
+        note:
+          passage: v3_note
+          quote: "According to another reading a person born with the Sun in the 9th house will have neither sons nor wealth. Accordingly Satyachariar says that such a person will do wicked deeds, will be afflicted with diseases and will attain an humble position in life"
+        topics: [children, illness]
+      10:
+        passage: v3
+        quote: "if he occupy the 10th house, the person will live in comfort and will be powerful"
+      11:
+        passage: v3
+        quote: "if he occupy the 11th house the person will be very rich"
+      12:
+        passage: v3
+        quote: "if he occupy the 12th house he will become an apostate"
+  Moon:
+    houses:
+      1:
+        passage: v4
+        quote: "the Moon occupy the ascendant such person will become dumb or mad or an idiot or blind or deaf; he will do mean deeds or will become a slave"
+        signs:
+          Cancer: "if the rising sign occupied by the Moon be Cancer, Aries or Taurus the person will be rich, will have many sons and will be wealthy respectively"
+          Aries: "if the rising sign occupied by the Moon be Cancer, Aries or Taurus the person will be rich, will have many sons and will be wealthy respectively"
+          Taurus: "if the rising sign occupied by the Moon be Cancer, Aries or Taurus the person will be rich, will have many sons and will be wealthy respectively"
+        topics: [disability, children]
+      2:
+        passage: v4
+        quote: "If the Moon occuppy the 2nd house from the ascendant, the person will be a man of a large family"
+      3:
+        passage: v4
+        quote: "If she occupy the 3rd house, he will delight in torturing animals"
+      4:
+        passage: v4
+        quote: "If she occupy the 4th or the 5th house, he will be in the full enjoyment of what the houses signify"
+        note:
+          passage: v4_note
+          quote: "if the Moon occupy the 4th house from the ascendant, the person will be happy, will have kinsmen and houses, and will be learned"
+      5:
+        passage: v4
+        quote: "If she occupy the 4th or the 5th house, he will be in the full enjoyment of what the houses signify"
+        note:
+          passage: v4_note
+          quote: "if she occupy the 5th house, the person will possess intelligence, sons and the like"
+        topics: [children]
+      6:
+        passage: v4
+        quote: "If she occupy the 6th house, the person from will be of soft body, will have a dull appetite will be sparing in sexual union, will be cruel and will be slow at work"
+        topics: [sexuality]
+      7:
+        passage: v5
+        quote: "the Moon occupy the 7th house from the ascendant, the person will be jealous of the prosperity of other men and will be lustful"
+        topics: [sexuality]
+      8:
+        passage: v5
+        quote: "If she occupy the 8th house, the person will be fiickleminded and will be afflicted with diseases"
+        topics: [illness]
+      9:
+        passage: v5
+        quote: "If she occupy the 9th house the person will be liked by all and will have sons, kinsmen and wealth"
+        topics: [children]
+      10:
+        passage: v5
+        quote: "If she occupy the 10th house, he will be successful in all places, will be virtuous, wealthy, intelligent and valorous"
+      11:
+        passage: v5
+        quote: "If she occupy the 11th house, the person will be famous and will gain wealth and the like"
+      12:
+        passage: v5
+        quote: "if she occupy the 12th house from the ascendant, the person will be wicked and of defective limbs"
+        topics: [disability]
+  Mars:
+    houses:
+      1:
+        passage: v6_mars
+        quote: "Mars occupy the ascendant, such person will possess a wounded body"
+        topics: [illness]
+      2:
+        passage: v6_mars
+        quote: "if he occupy the 2nd house, the person will eat low meals"
+      3: &mars_as_sun
+        passage: v6_mars
+        quote: "if he occupy the remaining houses (a) he will produce the same effects as the Sun in those places"
+        same_as: Sun
+      4: *mars_as_sun
+      5: *mars_as_sun
+      6: *mars_as_sun
+      7: *mars_as_sun
+      8: *mars_as_sun
+      9:
+        passage: v6_mars
+        quote: "if he occupy the 9th house, the person will be a sinner"
+      10: *mars_as_sun
+      11: *mars_as_sun
+      12: *mars_as_sun
+  Mercury:
+    houses:
+      1:
+        passage: v6_mercury
+        quote: "Mercury occupy the ascendant such person will be learned"
+      2:
+        passage: v6_mercury
+        quote: "If he occupy the 2nd house, the person will be wealthy"
+      3:
+        passage: v6_mercury
+        quote: "If he occupy the 3rd house the person will be wicked"
+      4:
+        passage: v6_mercury
+        quote: "If he occupy the 4th house, the person will be learned"
+      5:
+        passage: v6_mercury
+        quote: "If he occupy the 5th house, he will be a minister under a king"
+      6:
+        passage: v6_mercury
+        quote: "if he occupy the 6th house, he will have no enemies"
+      7:
+        passage: v6_mercury
+        quote: "If he occupy the 7th house, he will possess a knowledge of law"
+      8:
+        passage: v6_mercury
+        quote: "If he occupy the 8th house, the person will be renowned for his virtues"
+      9: &mercury_as_sun
+        passage: v6_mercury
+        quote: "If he occupy the 9th, 10th, 11th and 12th houses he will produce the same effects as the Sun in those places"
+        same_as: Sun
+      10: *mercury_as_sun
+      11: *mercury_as_sun
+      12: *mercury_as_sun
+  Jupiter:
+    houses:
+      1: {passage: v7, quote: "be learned"}
+      2: {passage: v7, quote: "of good speech"}
+      3: {passage: v7, quote: "a niggard"}
+      4: {passage: v7, quote: "will live in comfort"}
+      5: {passage: v7, quote: "will be intelligent"}
+      6: {passage: v7, quote: "will have no enemies"}
+      7: {passage: v7, quote: "will possess qualities superior to those of his father"}
+      8: {passage: v7, quote: "will do deeds unsuited to his rank in life"}
+      9: {passage: v7, quote: "will be a devotee"}
+      10: {passage: v7, quote: "will be possessed of wealth"}
+      11: {passage: v7, quote: "will be full of gain"}
+      12: {passage: v7, quote: "will do fearful deeds"}
+  Venus:
+    in_sign:
+      Pisces:
+        passage: v8
+        quote: "if Venus occupy sign Pisces at the time of birth the person will become rich"
+    houses:
+      1:
+        passage: v8
+        quote: "Venus occupy the ascendant, such person will be skilled in acts of love and will live in great comfort"
+        topics: [sexuality]
+      2: &venus_as_jupiter
+        passage: v8
+        quote: "if he occupy the remaining houses (a) the effects will be the same as those of Jupiter in those places"
+        same_as: Jupiter
+      3: *venus_as_jupiter
+      4: *venus_as_jupiter
+      5:
+        passage: v8
+        quote: "if Venus occupy the 5th house the person will live in comfort"
+      6: *venus_as_jupiter
+      7:
+        passage: v8
+        quote: "if Venus occupy the 7th house, the person will be fond of quarrels and of sexual union"
+        topics: [sexuality]
+      8: *venus_as_jupiter
+      9: *venus_as_jupiter
+      10: *venus_as_jupiter
+      11: *venus_as_jupiter
+      12: *venus_as_jupiter
+  Saturn:
+    houses:
+      1:
+        passage: v9
+        quote: "Saturn occupy the ascendant, such person will be poor, will be afflicted with diseases and sexual passion, will be dirty will suffer much from diseases while young, and will be of indinstinct speech"
+        signs:
+          Libra: &saturn_exalted "if the ascendant, occupied by Saturn, be Libra, Sagittari, Capricorn, Aquarius or Pisces, the person will be as happy as a king, will rule over a village or a town, will be learned and will possess fine limbs"
+          Sagittarius: *saturn_exalted
+          Capricorn: *saturn_exalted
+          Aquarius: *saturn_exalted
+          Pisces: *saturn_exalted
+        topics: [illness, sexuality]
+      2: &saturn_as_sun
+        passage: v9
+        quote: "if Saturn occupy any of the other houses (from the 2nd to the 12th) the effects will be the same as those of the Sun in the same places"
+        same_as: Sun
+      3: *saturn_as_sun
+      4: *saturn_as_sun
+      5: *saturn_as_sun
+      6: *saturn_as_sun
+      7: *saturn_as_sun
+      8: *saturn_as_sun
+      9: *saturn_as_sun
+      10: *saturn_as_sun
+      11: *saturn_as_sun
+      12: *saturn_as_sun

@@ -1,0 +1,392 @@
+# Периоды: правила и планеты по восходящим знакам из Jataka Chandrika.
+#
+# Источник в общественном достоянии, перевод с санскрита B. Suryanarain Row,
+# 2-е издание (1900), скан Google Books. Каждый стих сверен со страницами скана.
+# Опечатки набора (mako, infleunces, exaltations) оставлены как в книге.
+# Скан 1898 года (dli.ministry.03343) неполный, для разметки не использован.
+#
+# Устройство файла:
+#   passages — тексты стихов и два примечания переводчика, каждый один раз;
+#              ключ s36 объединяет стихи XXXVI и XXXVII;
+#   lagnas   — для восходящего знака: благоприятные (good) и неблагоприятные
+#              (evil) планеты, сочетания, дающие успех (raja_yoga), прочие
+#              сочетания (other). quote — точный кусок из passage.
+#     variant — книга приводит второе мнение с другим набором планет;
+#     dispute — переводчик спорит с текстом или видит в нём противоречие;
+#   rules    — общие правила по разделам.
+#
+# Планеты в тексте названы по-санскритски, см. names.
+#
+# Не взято: всё о смерти и продолжительности жизни — стихи XXII–XXVII, XXXII,
+# XXXIII (опирается на «дома, несущие смерть»), XXXVIII, XLIII, XLV, вторая
+# половина стиха IX и фразы «не убивает / убивает» в стихах по знакам.
+
+source:
+  title: Jataka Chundrika, or Moonlight to Astrology
+  translator: B. Suryanarain Row
+  edition: 2nd, thoroughly revised
+  year: 1900
+  publisher: Madras, Royal Victoria Press
+  url: https://archive.org/details/jatakachundrika00unkngoog
+  rights: public domain
+
+names:
+  Ravi: Sun
+  Chundra: Moon
+  Kuja: Mars
+  Buda: Mercury
+  Guru: Jupiter
+  Sukra: Venus
+  Sani: Saturn
+  Rahu: Rahu
+  Kethu: Ketu
+
+passages:
+  s5:
+    pages: [6]
+    text: >-
+      Lords of the 5th and 9th houses are always good, while lords of the 3rd,
+      6th and 11th are always evil.
+  s6:
+    pages: [7]
+    text: >-
+      When Benefics own quadrants they produce evil. When Malefics own quadrants
+      they produce good; the good and evil planets become more and more powerful
+      as they are lords of 1st, 4th, 7th, or 10th, houses; 5th and 9th houses;
+      or 3rd, 6th and 11th houses respectively.
+  s7:
+    pages: [8]
+    text: >-
+      The lords of the 2nd and 12th houses give good or bad results according as
+      they are in conjunction with the lords of other houses and the nature of
+      the houses they occupy.
+  s8:
+    pages: [9]
+    text: >-
+      Lord of the 8th house produces evil because he owns the 12th house from
+      the 9th, which is the house of Bhagya (wealth). If he chances to be the
+      lord of 1st also, he becomes good
+  s9:
+    pages: [10]
+    text: >-
+      Guru and Sukra owning quadrants become very inauspicious.
+  s10:
+    pages: [11]
+    text: >-
+      Buda is less malicious than Guru and Sukra and Chundra is less than Buda.
+      Ravi and Chundra do not give evil even when they own the 8th house.
+  s11:
+    pages: [12]
+    text: >-
+      Kuja (Mars) does not become good when he owns only the 10th house. He must
+      own the 5th also to become thoroughly good,
+  s12:
+    pages: [13]
+    text: >-
+      Rahu and Kethu give the same results as those given by the houses they
+      occupy, the planets they are in conjunction with, and the aspects they are
+      subjected to but with greater strength.
+  s13:
+    pages: [14]
+    text: >-
+      If the lords of the Kendras are in conjunction with the lords of the
+      Thrikonas without being associated with the lords of other houses, they
+      become extremely powerful in producing good results.
+  s14:
+    pages: [16]
+    text: >-
+      The lords of the Kendras and Thrikonas in conjunction produce good from
+      the simple fact of their union even when they are weak otherwise.
+  s15:
+    pages: [17]
+    text: >-
+      If the lords of the 9th and 10th houses join together and occupy the 9th
+      or 10th, or if the lord of the 9th occupies the 9th and the lord of the
+      10th occupies 10th house they produce good.
+  s16:
+    pages: [19]
+    text: >-
+      Lords of Kendras joining with or lying between lords of Thrikonas produce
+      Rajayoga.
+  s17:
+    pages: [20]
+    text: >-
+      When an evil planet intervenes between the Dasas of two Yoga-karaka
+      planets, not in union with them he produces good when his subperiods occur
+      in those planetary periods or when his subperiod comes in any other
+      powerful planetary Dasa.
+  s18:
+    pages: [21]
+    text: >-
+      Evil planets viz. lords of 3rd, 6th, 8th, 11th, and 12th houses, when in
+      conjunction with powerful Rajayoga planets, also produce favourable
+      results in their subperiods according to their own sources of strength at
+      the time.
+  s19:
+    pages: [22]
+    text: >-
+      When Rahu and Kethu occupy Kendras or Thrikonas with the lords of other
+      houses they produce good.
+  s20:
+    pages: [23]
+    text: >-
+      The union of the lordship of the Kendra and Thrikona in one planet
+      produces good. But when the lords of the other Thrikonas join the lords of
+      Kendras they will surely produce better results,
+  s21:
+    pages: [24]
+    text: >-
+      Where the lords of the 9th and 10th houses are joined by the lords of the
+      8th and 11th houses success is endangered.
+  s28:
+    pages: [34]
+    text: >-
+      Planets do not give in their Periods and sub-periods all the good or evil
+      they are able to do by their positions, associations and aspects in the
+      horoscope.
+  s29:
+    pages: [36]
+    text: >-
+      Planets who are with the lords of the periods, planets who occupy the
+      houses of the lords of the periods and planets who are otherwise equal in
+      strength to the lords of the periods, give similar results as the lords of
+      the periods themselves, in their periods and sub-periods.
+  s30:
+    pages: [37]
+    text: >-
+      In the periods and sub-periods of other planets, unconnected with the lord
+      of the general Dasa the results are to be predicted otherwise when they
+      are opposed to him and inclined to give contrary effects.
+  s31:
+    pages: [38]
+    text: >-
+      In the Dasa of the lord of 5th or 9th houses, who is not otherwise
+      powerless, the lord of the 1st, 4th, 7th, and 10th houses, though
+      unconnected with the Dasanatha, produces good. Similarly Bhooktinatha who
+      chances to be owner of one or more quadrants and who is not otherwise
+      weakened produces good in the Dasa of the lord who governs 5th and 9th
+      houses.
+  s34:
+    pages: [41]
+    text: >-
+      Planets which are disposed to give Rajayoga will do so in their
+      sub-periods, which intervene during the general periods of planets with
+      which they are not associated.
+  s35:
+    pages: [41, 42]
+    text: >-
+      When Rahu and Kethu occupy favourable houses and are not in conjunction
+      with any other planets they give success in their respective sub-periods
+      according to their relative strength.
+  s36:
+    pages: [42, 43]
+    text: >-
+      If the lords of the Dasa are evil and the lords of the sub-period are
+      favourable but unconnected with them, they produce evil. If the favourable
+      lords of the sub-periods join the Dasanathas they produce indifferent
+      results. Powerful planets who are not in conjunction with the lords of
+      Dasas who are evil produce very unfavourable results. Planets who are
+      capable of giving Yogam and who are not connected with the lords of the
+      Dasas will give good results in their subperiods during such Dasas.
+  s39:
+    pages: [45]
+    text: >-
+      Venus and Saturn (Sukra and Sani) give good or bad results in their
+      respective periods and sub-periods inversely.
+  s41:
+    pages: [47]
+    text: >-
+      A Person born in Mesha Lagna (Aries as birth time) has Sani, Buda and
+      Sukra ill disposed towards him. Guru and Ravi are auspicious. The Simple
+      combination of Guru and Sani produces no beneficial results.
+  s42:
+    pages: [49]
+    text: >-
+      But on the other hand Guru when combined with Sani, not only does not give
+      good but will actively produce evil.
+  s44:
+    pages: [52]
+    text: >-
+      To the person born in Vrishabha (Taurus) Lagnam, Guru, Sukra and Chundra
+      are evil planets; Sani and Ravi are good planets. Sani alone is capable of
+      giving Rajayogam to the person born in Vrishabhalagnam.
+  s46:
+    pages: [53, 54]
+    text: >-
+      Kuja and Guru are inauspicious to the person born in Mithuna (Gemini)
+      Sukra is alone good. Combination of Sani and Guru produces the same
+      results as have been stated in the previous stanza for persons born in
+      Mesha.
+  s47:
+    pages: [54]
+    text: >-
+      Kuja, Ravi and Chundra are inauspicious. Sukra alone is good. If Sukra and
+      Buda are well associated they give Rajayoga (47).
+  s50:
+    pages: [56]
+    text: >-
+      Sukra, Sani, and Buda are evil for persons born in Kataka (Cancer); Guru
+      and Kuja are also evil. Kuja is alone capable of giving Raja yoga (50).
+      The combination of Guru and Kuja gives to the Native Rajayoga (Political
+      success).
+  s50_note:
+    pages: [57]
+    text: >-
+      I could not agree with the author if I am asked to read Kuja as also being
+      an evil planet. Lords of Thrikonas are always good and Kuja is the lord of
+      the 5th house.
+  s53:
+    pages: [58]
+    text: >-
+      Sani, Sukra, and Buda are evil. Kuja alone is good. The combination of
+      Sukra and Guru alone will not produce Rajayoga (53). When Kuja joins Guru
+      the combination produces much good.
+  s56:
+    pages: [59]
+    text: >-
+      Sukra, Chundra, Guru and Kuja are evil to the person born in Kanya
+      (Virgo). Sukra alone gives good. Buda and Sukra when in conjunction
+      produce Rajayoga (57).
+  s56_note:
+    pages: [59]
+    text: >-
+      There seems to be some confusion in these two stanzas. How can Sukra be
+      called evil and again in the same breath be called good.
+  s58:
+    pages: [60]
+    text: >-
+      To the person born in Thula, Guru, Ravi, and Kuja are inauspicious. Buda
+      and Sani are productive of good. Sani alone is capable of giving
+      Rajayogam (58). The combination of Chundra and Buda produces Rajayogam.
+  s61:
+    pages: [62]
+    text: >-
+      To the person born in Vrischika Lagna, Buda, Sukra and Sani are evil. Guru
+      is favourable. Ravi and Chundra become the real producers of Rajayogam
+      (61).
+  s63:
+    pages: [64]
+    text: >-
+      To the person born in Dhanas, Sukra is alone evil. Ravi and Kuja are
+      productive of good. The combination of Ravi and Buda produces Rajayogam.
+  s65:
+    pages: [67]
+    text: >-
+      To the person born in Makara, Kuja, Guru, and Chundra are evil, Sukra and
+      Buda are good. Sukra alone is productive of Rajayogam. (65).
+  s68:
+    pages: [69]
+    text: >-
+      To the person born in Kumbhalagna, Kuja, Guru and Chundra are evil, Sukra
+      alone is auspicious; the combination of Sukra and Kuja produces Rajayogam.
+      (68).
+  s70:
+    pages: [70]
+    text: >-
+      To the person born in Meena Lagna, Sani, Sukra, Ravi. and Buda are evil,
+      Kuja and Chundra are auspicious. Guru and Kuja in combination produce
+      Rajayogam
+  s74:
+    pages: [75]
+    text: >-
+      When friendly and unfriendly planets combine together they produce mixed
+      and ordinary results. If the planets occupy quadrants, trines or places of
+      exaltations in conjunction with friendly planets they produce better
+      results.
+  s75:
+    pages: [76]
+    text: >-
+      Planets which occupy friendly houses, which are in conjunction with
+      friendly planets and which are powerful, when aspected by Guru, mako a man
+      attain to a position which may be equal to that of a king.
+  s76:
+    pages: [77]
+    text: >-
+      Planets, by their becoming good and evil and being bound by well-defined
+      principles, produce good or evil in their own Dasas (periods) and Bhukties
+      (sub-periods).
+  s77:
+    pages: [78]
+    text: >-
+      The learned pundits in astrology suggest the results of planetary
+      infleunces by the movements of the planets; but excepting the great Brahma
+      himself no body can definitely speak to the minute details which can be
+      predicted from the astrological sciences.
+
+lagnas:
+  Aries:
+    good: {planets: [Jupiter, Sun], passage: s41, quote: "Guru and Ravi are auspicious"}
+    evil: {planets: [Saturn, Mercury, Venus], passage: s41, quote: "has Sani, Buda and Sukra ill disposed towards him"}
+    other:
+      - {planets: [Jupiter, Saturn], effect: no_good, passage: s41, quote: "The Simple combination of Guru and Sani produces no beneficial results"}
+      - {planets: [Jupiter, Saturn], effect: evil, passage: s42, quote: "Guru when combined with Sani, not only does not give good but will actively produce evil"}
+  Taurus:
+    good: {planets: [Saturn, Sun], passage: s44, quote: "Sani and Ravi are good planets"}
+    evil: {planets: [Jupiter, Venus, Moon], passage: s44, quote: "Guru, Sukra and Chundra are evil planets"}
+    raja_yoga:
+      - {planets: [Saturn], passage: s44, quote: "Sani alone is capable of giving Rajayogam"}
+  Gemini:
+    good: {planets: [Venus], passage: s46, quote: "Sukra is alone good"}
+    evil: {planets: [Mars, Jupiter], passage: s46, quote: "Kuja and Guru are inauspicious"}
+    variant: {evil: [Mars, Sun, Moon], passage: s47, quote: "Kuja, Ravi and Chundra are inauspicious"}
+    raja_yoga:
+      - {planets: [Venus, Mercury], passage: s47, quote: "If Sukra and Buda are well associated they give Rajayoga"}
+    other:
+      - {planets: [Jupiter, Saturn], effect: as_aries, passage: s46, quote: "Combination of Sani and Guru produces the same results"}
+  Cancer:
+    good: {planets: [Mars], passage: s50, quote: "Kuja is alone capable of giving Raja yoga"}
+    evil: {planets: [Venus, Saturn, Mercury, Jupiter], passage: s50, quote: "Sukra, Sani, and Buda are evil for persons born in Kataka (Cancer); Guru and Kuja are also evil"}
+    dispute: {passage: s50_note, quote: "I could not agree with the author if I am asked to read Kuja as also being an evil planet"}
+    raja_yoga:
+      - {planets: [Mars], passage: s50, quote: "Kuja is alone capable of giving Raja yoga"}
+      - {planets: [Jupiter, Mars], passage: s50, quote: "The combination of Guru and Kuja gives to the Native Rajayoga"}
+  Leo:
+    good: {planets: [Mars], passage: s53, quote: "Kuja alone is good"}
+    evil: {planets: [Saturn, Venus, Mercury], passage: s53, quote: "Sani, Sukra, and Buda are evil"}
+    other:
+      - {planets: [Venus, Jupiter], effect: no_raja_yoga, passage: s53, quote: "The combination of Sukra and Guru alone will not produce Rajayoga"}
+      - {planets: [Mars, Jupiter], effect: much_good, passage: s53, quote: "When Kuja joins Guru the combination produces much good"}
+  Virgo:
+    good: {planets: [Venus], passage: s56, quote: "Sukra alone gives good"}
+    evil: {planets: [Moon, Jupiter, Mars], passage: s56, quote: "Sukra, Chundra, Guru and Kuja are evil to the person born in Kanya (Virgo)"}
+    dispute: {passage: s56_note, quote: "How can Sukra be called evil and again in the same breath be called good"}
+    raja_yoga:
+      - {planets: [Mercury, Venus], passage: s56, quote: "Buda and Sukra when in conjunction produce Rajayoga"}
+  Libra:
+    good: {planets: [Mercury, Saturn], passage: s58, quote: "Buda and Sani are productive of good"}
+    evil: {planets: [Jupiter, Sun, Mars], passage: s58, quote: "Guru, Ravi, and Kuja are inauspicious"}
+    raja_yoga:
+      - {planets: [Saturn], passage: s58, quote: "Sani alone is capable of giving Rajayogam"}
+      - {planets: [Moon, Mercury], passage: s58, quote: "The combination of Chundra and Buda produces Rajayogam"}
+  Scorpio:
+    good: {planets: [Jupiter], passage: s61, quote: "Guru is favourable"}
+    evil: {planets: [Mercury, Venus, Saturn], passage: s61, quote: "Buda, Sukra and Sani are evil"}
+    raja_yoga:
+      - {planets: [Sun, Moon], passage: s61, quote: "Ravi and Chundra become the real producers of Rajayogam"}
+  Sagittarius:
+    good: {planets: [Sun, Mars], passage: s63, quote: "Ravi and Kuja are productive of good"}
+    evil: {planets: [Venus], passage: s63, quote: "Sukra is alone evil"}
+    raja_yoga:
+      - {planets: [Sun, Mercury], passage: s63, quote: "The combination of Ravi and Buda produces Rajayogam"}
+  Capricorn:
+    good: {planets: [Venus, Mercury], passage: s65, quote: "Sukra and Buda are good"}
+    evil: {planets: [Mars, Jupiter, Moon], passage: s65, quote: "Kuja, Guru, and Chundra are evil"}
+    raja_yoga:
+      - {planets: [Venus], passage: s65, quote: "Sukra alone is productive of Rajayogam"}
+  Aquarius:
+    good: {planets: [Venus], passage: s68, quote: "Sukra alone is auspicious"}
+    evil: {planets: [Mars, Jupiter, Moon], passage: s68, quote: "Kuja, Guru and Chundra are evil"}
+    raja_yoga:
+      - {planets: [Venus, Mars], passage: s68, quote: "the combination of Sukra and Kuja produces Rajayogam"}
+  Pisces:
+    good: {planets: [Mars, Moon], passage: s70, quote: "Kuja and Chundra are auspicious"}
+    evil: {planets: [Saturn, Venus, Sun, Mercury], passage: s70, quote: "Sani, Sukra, Ravi. and Buda are evil"}
+    raja_yoga:
+      - {planets: [Jupiter, Mars], passage: s70, quote: "Guru and Kuja in combination produce Rajayogam"}
+
+rules:
+  house_lords: [s5, s6, s7, s8, s9, s10, s11]
+  nodes: [s12, s19, s35]
+  combinations: [s13, s14, s15, s16, s18, s20, s21]
+  periods: [s17, s28, s29, s30, s31, s34, s36, s39, s76]
+  overall: [s74, s75, s77]
