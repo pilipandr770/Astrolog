@@ -63,7 +63,12 @@ def get_session(session_id: str):
 
 def get_payment_status(session_id: str) -> str:
     """'paid' | 'unpaid' | 'no_payment_required' — siehe Stripe Checkout Session API."""
-    return get_session(session_id).payment_status
+    session = get_session(session_id)
+    # Bei einem 100-%-Aktionscode meldet Stripe nie "paid", sondern
+    # "no_payment_required" — abgeschlossen ist der Kauf trotzdem.
+    if session.payment_status == "no_payment_required" and session.status == "complete":
+        return "paid"
+    return session.payment_status
 
 
 def verify_webhook(payload: bytes, sig_header: str):

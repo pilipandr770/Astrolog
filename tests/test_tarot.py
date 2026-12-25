@@ -11,7 +11,10 @@ import pytest
 from app.config import Config
 from app.db import init_db
 from app.models import conversation_state
-from app.services import claude_service, dialog_manager, messaging, pdf_generator, report_generator, tarot, telegram_api
+from app.services import (
+    claude_service, dialog_manager, messaging, report_generator, stripe_service, tarot, telegram_api,
+    translator,
+)
 
 PHONE = "tg:555"
 
@@ -39,10 +42,12 @@ def _fake_reading(spread):
         "title": "Deine Legung",
         "labels": {k: k for k in claude_service._LABELS},
         "cards": [
-            {"position_name": f"P{c['number']}", "card_name": c["name"], "translation": "T", "for_you": "F <b>"}
+            {"position_name": f"P{c['number']}", "position_meaning": "M", "card_name": c["name"],
+             "translation": "T", "for_you": "F <b>"}
             for c in spread
         ],
         "summary": "Erster Absatz.\nZweiter Absatz.",
+        "key_points": ["Eins", "Zwei", "Drei"],
     }
 
 
@@ -172,6 +177,7 @@ def test_paid_tarot_reading_is_delivered_as_pdf(db, tmp_path, monkeypatch):
                               tarot_question="Was <nun>?", tarot_spread=json.dumps(drawn))
     with patch.object(claude_service, "generate_tarot_reading",
                       side_effect=lambda state, question, spread: _fake_reading(spread)), \
+         patch.object(translator, "localize", side_effect=lambda state, text: text), \
          patch.object(messaging, "send_document") as send_document:
         assert report_generator.generate_and_send_report(PHONE)
 
@@ -200,6 +206,24 @@ def test_number_and_reversed_marker_are_not_printed_twice(db):
         result = claude_service.generate_tarot_reading({}, "Frage?", spread)
     assert result["cards"][0]["position_name"] == "Was dich umgibt"
     assert result["cards"][0]["card_name"] == "Der Magier"
+
+
+@pytest.mark.parametrize("payment_status, status, expected", [
+    ("paid", "complete", "paid"),
+    ("no_payment_required", "complete", "paid"),  # 100-%-Aktionscode
+    ("no_payment_required", "open", "no_payment_required"),
+    ("unpaid", "open", "unpaid"),
+])
+def test_free_checkout_counts_as_paid_only_when_completed(payment_status, status, expected):
+    session = SimpleNamespace(payment_status=payment_status, status=status)
+    with patch.object(stripe_service, "get_session", return_value=session):
+        assert stripe_service.get_payment_status("cs_1") == expected
+
+
+@pytest.mark.parametrize("state", [{"language_hint": "ru"}, {"language_sample": "Привет"}])
+def test_russian_customers_are_addressed_formally(state):
+    assert "вы" in claude_service._language_directive(state)
+    assert "вы / Ви" in translator._SYSTEM
 
 
 def test_telegram_button_press_is_parsed():

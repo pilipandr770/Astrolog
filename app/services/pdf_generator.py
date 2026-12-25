@@ -12,6 +12,7 @@
 Первый заголовок "# ..." из текста Claude уходит на обложку
 (split_title); остальное — тело отчёта.
 """
+import logging
 import os
 import re
 from datetime import date
@@ -24,6 +25,9 @@ from weasyprint import HTML
 from app.services import chart_svg, tarot
 
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "..", "templates")
+# fontTools meldet jede Schrift-Tabelle auf INFO — echte Fehler gingen darin unter
+logging.getLogger("fontTools").setLevel(logging.WARNING)
+
 env = Environment(loader=FileSystemLoader(TEMPLATE_DIR), autoescape=True)
 
 # Языконезависимые символы для ячеек календарной сетки; их расшифровка
@@ -155,7 +159,7 @@ def generate_jyotish_report_pdf(
     )
 
 
-def generate_tarot_report_pdf(output_path: str, question: str, spread: list, reading: dict):
+def generate_tarot_report_pdf(output_path: str, question: str, spread: list, reading: dict, about: str):
     """
     spread — aus app.services.tarot.spread() (Karte, Buchzitat, Bild);
     reading — aus claude_service.generate_tarot_reading(). Das Zitat kommt
@@ -172,5 +176,7 @@ def generate_tarot_report_pdf(output_path: str, question: str, spread: list, rea
         cards=[{**card, "text": text} for card, text in zip(spread, reading["cards"])],
         labels=reading["labels"],
         summary=[p.strip() for p in reading["summary"].split("\n") if p.strip()],
+        key_points=reading["key_points"],
+        about=about,
         source_line=tarot.SOURCE_LINE,
     )

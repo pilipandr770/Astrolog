@@ -32,6 +32,7 @@ from app.services import (
     pdf_generator,
     tarot,
     transit_forecast,
+    translator,
 )
 
 logger = logging.getLogger(__name__)
@@ -317,6 +318,17 @@ def _generate_and_send_jyotish(phone: str, state: dict) -> bool:
     return True
 
 
+# Fester Text (kein Modelltext), geht übersetzt auf die erste Seite der Legung
+TAROT_ABOUT = (
+    "Quelle der Deutungen: A. E. Waite, „The Pictorial Key to the Tarot“ (1911), "
+    "Karten gezeichnet von Pamela Colman Smith (1909). Die englischen Zitate stehen wörtlich so "
+    "im Buch, zugeordnet zu den Karten, die du selbst gemischt und gezogen hast. Übersetzung und "
+    "Bezug zu deiner Frage hat eine KI geschrieben. Die Legung dient der Unterhaltung und "
+    "Selbstreflexion, sie ist keine Vorhersage und ersetzt keine medizinische, rechtliche oder "
+    "finanzielle Beratung."
+)
+
+
 def _tarot_text(question: str, spread: list, reading: dict) -> str:
     """Die Legung als Text — Grundlage für Rückfragen (dritte Rolle)."""
     parts = [f"# {reading['title']}", f"Frage: {question}"]
@@ -327,6 +339,7 @@ def _tarot_text(question: str, spread: list, reading: dict) -> str:
             f"Buch ({card['name']}): {card['meaning']}\n{text['translation']}\n{text['for_you']}"
         )
     parts.append(reading["summary"])
+    parts.append("\n".join(f"- {point}" for point in reading["key_points"]))
     return "\n\n".join(parts)
 
 
@@ -338,9 +351,16 @@ def _generate_and_send_tarot(phone: str, state: dict) -> bool:
 
         os.makedirs(REPORTS_DIR, exist_ok=True)
         pdf_path = os.path.join(REPORTS_DIR, f"report_{phone}.pdf")
-        pdf_generator.generate_tarot_report_pdf(pdf_path, question, spread, reading)
+        about = translator.localize(state, TAROT_ABOUT)
+        pdf_generator.generate_tarot_report_pdf(pdf_path, question, spread, reading, about)
 
-        messaging.send_document(phone, pdf_path, "Tarot-Legung.pdf", caption="Hier ist deine Tarot-Legung. 🌙")
+        messaging.send_document(
+            phone, pdf_path, "Tarot-Legung.pdf",
+            caption=(
+                "Hier ist deine Tarot-Legung. 🌙 Hast du Fragen dazu, schreib sie mir einfach. "
+                "Und für eine neue Frage an die Karten sag mir Bescheid."
+            ),
+        )
     except Exception:
         logger.exception("Tarot-Pipeline fehlgeschlagen für %s", phone)
         try:

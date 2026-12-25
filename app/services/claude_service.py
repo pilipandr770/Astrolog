@@ -52,6 +52,12 @@ def get_style_instruction(style_key: str | None) -> str:
     return preset["instruction"]
 
 
+ADDRESS_RULE = (
+    "Anrede: im Deutschen 'du'. Auf Russisch und Ukrainisch IMMER die höfliche Anrede "
+    "('вы' bzw. 'Ви'), nie 'ты'/'ти', und geschlechtsneutral formulieren."
+)
+
+
 def _language_directive(birth_data: dict) -> str:
     """
     birth_data ist hier das volle conversation_state-Dict (siehe Aufrufer
@@ -62,12 +68,12 @@ def _language_directive(birth_data: dict) -> str:
     hint = (birth_data or {}).get("language_hint")
     sample = (birth_data or {}).get("language_sample")
     if hint:
-        return f"Schreibe die gesamte Antwort auf {hint} (per Spracherkennung aus einer Sprachnachricht ermittelt)."
+        return f"Schreibe die gesamte Antwort auf {hint} (per Spracherkennung aus einer Sprachnachricht ermittelt). {ADDRESS_RULE}"
     if sample:
         return (
             f"Ermittle die Sprache aus diesem Text-Beispiel des Nutzers und schreibe die "
             f"gesamte Antwort in DERSELBEN Sprache: \"{sample}\". Falls daraus keine Sprache "
-            f"eindeutig hervorgeht (z.B. nur Zahlen oder ein Ortsname), schreibe auf Deutsch."
+            f"eindeutig hervorgeht (z.B. nur Zahlen oder ein Ortsname), schreibe auf Deutsch. {ADDRESS_RULE}"
         )
     return "Schreibe auf Deutsch (Standardsprache — kein Sprachsignal vom Nutzer vorhanden)."
 
@@ -916,6 +922,8 @@ Kartensymbolik, keine Bedeutungen aus anderen Schulen, nichts hinzuerfinden.
 - Übersetzungen sind getreu und vollständig, auch bei unangenehmen Wörtern — nichts \
 beschönigen und nichts dazudichten. Übersetze nach der Bedeutung von 1911, keine falschen \
 Freunde ("anecdotes" = Geschichten, Berichte; "rule" = Herrschaft, Leitung).
+- Bei Personenbeschreibungen meinen "dark" und "fair" die Haar- und Hautfarbe (dunkelhaarig, \
+hellhaarig), nicht den Charakter.
 - Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
 Das Geschlecht der fragenden Person ist unbekannt — formuliere geschlechtsneutral.
 - Waites "him"/"Querent" meint die fragende Person.
@@ -949,7 +957,7 @@ def generate_tarot_teaser(birth_data: dict, question: str, card: dict) -> str:
     return "".join(b.text for b in response.content if b.type == "text").strip()
 
 
-_LABELS = ("question", "from_book", "translation", "for_you", "summary", "reversed")
+_LABELS = ("question", "from_book", "translation", "for_you", "summary", "key_points", "reversed")
 
 TAROT_READING_TOOL = {
     "name": "write_reading",
@@ -963,7 +971,8 @@ TAROT_READING_TOOL = {
                 "description": (
                     "Kurze Überschriften in der Zielsprache: question='Deine Frage', "
                     "from_book='Im Buch steht', translation='Übersetzung', "
-                    "for_you='Zu deiner Frage', summary='Zusammenfassung', reversed='umgekehrte Lage' "
+                    "for_you='Zu deiner Frage', summary='Zusammenfassung', key_points='Kurz zu deiner Frage', "
+                    "reversed='umgekehrte Lage' "
                     "(steht in Klammern hinter jedem Kartennamen, muss zu jedem grammatischen Geschlecht passen)"
                 ),
                 "properties": {key: {"type": "string"} for key in _LABELS},
@@ -977,15 +986,21 @@ TAROT_READING_TOOL = {
                     "properties": {
                         "position_name": {"type": "string", "description": "Name der Position, übersetzt, ohne Nummer"},
                         "card_name": {"type": "string", "description": "Nur der Kartenname, übersetzt, ohne Zusatz wie umgekehrt"},
+                        "position_meaning": {"type": "string", "description": "Ein kurzer Satz: was diese Position in der Legung bedeutet, nur nach dem Positionstext aus dem Buch"},
                         "translation": {"type": "string", "description": "Getreue Übersetzung der Buchdeutung"},
                         "for_you": {"type": "string", "description": "2-4 Sätze: Deutung, Position und Frage"},
                     },
-                    "required": ["position_name", "card_name", "translation", "for_you"],
+                    "required": ["position_name", "position_meaning", "card_name", "translation", "for_you"],
                 },
             },
-            "summary": {"type": "string", "description": "1-2 Absätze, nur aus den zehn Karten"},
+            "summary": {"type": "string", "description": "2-3 kurze Absätze, durch eine Leerzeile getrennt, nur aus den zehn Karten"},
+            "key_points": {
+                "type": "array",
+                "description": "Genau drei kurze Sätze zur Frage, jeder nennt die Karte, aus der er folgt; keine eigenen Ratschläge",
+                "items": {"type": "string"},
+            },
         },
-        "required": ["title", "labels", "cards", "summary"],
+        "required": ["title", "labels", "cards", "summary", "key_points"],
     },
 }
 
@@ -996,7 +1011,7 @@ def generate_tarot_reading(birth_data: dict, question: str, spread: list[dict]) 
     blocks = "\n\n".join(_tarot_card_block(card) for card in spread)
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
-        max_tokens=8000,
+        max_tokens=10000,
         system=_with_extra_instructions(_TAROT_RULES),
         tools=[TAROT_READING_TOOL],
         tool_choice={"type": "tool", "name": "write_reading"},
@@ -1011,9 +1026,11 @@ def generate_tarot_reading(birth_data: dict, question: str, spread: list[dict]) 
     complete = (
         isinstance(cards, list) and len(cards) == len(spread)
         and all(isinstance(c, dict) and all(str(c.get(k) or "").strip() for k in
-                ("position_name", "card_name", "translation", "for_you")) for c in cards)
+                ("position_name", "position_meaning", "card_name", "translation", "for_you")) for c in cards)
         and all(str((reading.get("labels") or {}).get(k) or "").strip() for k in _LABELS)
         and str(reading.get("title") or "").strip() and str(reading.get("summary") or "").strip()
+        and isinstance(reading.get("key_points"), list) and reading["key_points"]
+        and all(isinstance(p, str) and p.strip() for p in reading["key_points"])
     )
     if not complete:
         raise ValueError(f"Tarot-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")

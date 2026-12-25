@@ -20,7 +20,8 @@ _SYSTEM = (
     "You get the customer's language as a language code or as a text sample written by the customer. "
     "If that language is German, or cannot be determined from the sample (only numbers, a date or a place name), "
     "return the MESSAGE exactly unchanged. Otherwise translate the MESSAGE into that language, informal 'you' "
-    "where the language has it. Keep URLs, numbers, dates, prices, emojis and line breaks exactly as they are. "
+    "where the language has it — except Russian and Ukrainian, where you always use the formal address "
+    "(вы / Ви) and gender-neutral wording. Keep URLs, numbers, dates, prices, emojis and line breaks exactly as they are. "
     "Output only the message, nothing else."
 )
 

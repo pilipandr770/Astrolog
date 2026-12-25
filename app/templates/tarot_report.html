@@ -7,6 +7,10 @@
     .cross img.turned { transform: rotate(180deg); }
     .cross img.across { transform: rotate(90deg); }
     .cross img.across.turned { transform: rotate(270deg); }
+    .cross .number {
+        position: absolute; width: 6mm; height: 6mm; border-radius: 3mm;
+        background: #c9a24a; color: #1c1934; font-size: 9pt; line-height: 6mm; text-align: center;
+    }
 
     /* --- eine Karte --- */
     .reading-card { margin-top: 16pt; page-break-inside: avoid; }
@@ -16,6 +20,12 @@
     .reading-card td.picture img { width: 34mm; border-radius: 1.5mm; }
     .reading-card td.picture img.turned { transform: rotate(180deg); }
     .reading-card h2 { margin: 0 0 6pt 0; font-size: 14.5pt; }
+    /* Blocksatz reißt in der schmalen Spalte große Lücken */
+    .interpretation p { text-align: left; }
+    .position { font-size: 10pt; color: #8a7a5c; margin: -2pt 0 4pt 0; }
+    .about { background: #f3e9d2; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 7pt 12pt; font-size: 10pt; }
+    .about p { margin: 0; }
+    .closing { page-break-before: always; }
     .label { font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #a8905e; margin: 7pt 0 1pt 0; }
     .quote { color: #6f6458; border-left: 2pt solid #c9a24a; padding-left: 8pt; }
     .source { margin-top: 18pt; font-size: 9.5pt; color: #6f6458; }
@@ -33,17 +43,24 @@
         <img src="file://{{ card.image }}" style="left: {{ places[loop.index0][0] }}mm; top: {{ places[loop.index0][1] }}mm;"
              class="{% if loop.index == 2 %}across{% endif %} {% if card.reversed %}turned{% endif %}">
         {% endfor %}
+        {#- Nummern wie in den Überschriften unten #}
+        {% for card in cards %}
+        <div class="number" style="left: {{ 73.5 if loop.index == 2 else places[loop.index0][0] - 3 }}mm; top: {{ 64.5 if loop.index == 2 else places[loop.index0][1] - 3 }}mm;">{{ card.number }}</div>
+        {% endfor %}
     </div>
 {% endblock %}
 
 {% block body %}
     <div class="interpretation">
+        <div class="about"><p>{{ about }}</p></div>
+
         {% for card in cards %}
         <div class="reading-card">
             <table class="layout"><tr>
                 <td class="picture"><img src="file://{{ card.image }}" {% if card.reversed %}class="turned"{% endif %}></td>
                 <td>
                     <h2>{{ card.number }}. {{ card.text.position_name }}: {{ card.text.card_name }}{% if card.reversed %} ({{ labels.reversed }}){% endif %}</h2>
+                    <p class="position">{{ card.text.position_meaning }}</p>
                     <div class="label">{{ labels.from_book }}</div>
                     <p class="quote" lang="en">{{ card.meaning }}</p>
                     <div class="label">{{ labels.translation }}</div>
@@ -55,9 +72,14 @@
         </div>
         {% endfor %}
 
-        <h2>{{ labels.summary }}</h2>
-        {% for paragraph in summary %}<p>{{ paragraph }}</p>{% endfor %}
+        <div class="closing">
+            <h2>{{ labels.summary }}</h2>
+            {% for paragraph in summary %}<p>{{ paragraph }}</p>{% endfor %}
 
-        <p class="source">{{ source_line }} · Pamela Colman Smith, 1909</p>
+            <h3>{{ labels.key_points }}</h3>
+            <ul>{% for point in key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+
+            <p class="source">{{ source_line }} · Pamela Colman Smith, 1909</p>
+        </div>
     </div>
 {% endblock %}
