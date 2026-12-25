@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     -- keine Nachricht doppelt verarbeitet wird.
     last_processed_message_ts INTEGER,
     last_processed_message_id TEXT,
+    -- Wann der KI-Hinweis gezeigt wurde (einmal pro Kontakt, EU AI Act Art. 50).
+    ai_notice_at TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -98,5 +100,6 @@ def init_db():
     _ensure_column(conn, "conversations", "report_calendar_end_date", "TEXT")
     _ensure_column(conn, "conversations", "last_processed_message_ts", "INTEGER")
     _ensure_column(conn, "conversations", "last_processed_message_id", "TEXT")
+    _ensure_column(conn, "conversations", "ai_notice_at", "TEXT")
     conn.commit()
     conn.close()

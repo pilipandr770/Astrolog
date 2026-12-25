@@ -514,3 +514,19 @@ def test_lock_for_returns_same_lock_object_for_same_phone():
     lock1 = dialog_manager._lock_for("491234567")
     lock2 = dialog_manager._lock_for("491234567")
     assert lock1 is lock2
+
+
+def test_ai_notice_is_shown_once_per_contact():
+    with patch.object(dialog_manager.messaging, "send_text") as send, \
+         patch.object(dialog_manager.conversation_state, "update") as update:
+        dialog_manager._show_ai_notice_once("tg:1", {"ai_notice_at": None})
+        dialog_manager._show_ai_notice_once("tg:1", {"ai_notice_at": "2026-12-25T12:00:00"})
+    send.assert_called_once_with("tg:1", dialog_manager.AI_NOTICE)
+    assert "ai_notice_at" in update.call_args.kwargs
+
+
+def test_ai_notice_is_retried_when_sending_fails():
+    with patch.object(dialog_manager.messaging, "send_text", side_effect=RuntimeError), \
+         patch.object(dialog_manager.conversation_state, "update") as update:
+        dialog_manager._show_ai_notice_once("tg:1", {"ai_notice_at": None})
+    update.assert_not_called()

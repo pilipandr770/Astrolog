@@ -107,6 +107,12 @@ CHAT_DELIVERY_FACT = (
 )
 
 
+AI_FACT = (
+    "Du bist ein KI-Assistent. Fragt jemand, ob er mit einem Menschen schreibt oder wer "
+    "die Texte erstellt, sage ehrlich, dass du eine KI bist."
+)
+
+
 def _delivery_facts(phone: str | None) -> str:
     """Für den Coach nach Berichtsversand. Felix (felix:…) liefert nicht über den Chat."""
     if (phone or "").startswith("felix:"):
@@ -177,6 +183,7 @@ Kalender/Ausblick für den kommenden Monat (Details je nach Methode, siehe oben)
 humorvoll, sachlich, romantisch) — z.B. auch als Geschenk für jemand anderen \
 gedacht (Partner, Familie, Freund).
 - {NO_EMAIL_FACT}{CHAT_DELIVERY_FACT}
+- {AI_FACT}
 
 Wenn der Nutzer noch unsicher ist, welche Methode er möchte, hilf ihm mit dem \
 Unterschied (siehe oben) — dränge aber nicht auf eine bestimmte Wahl.
@@ -426,7 +433,7 @@ def generate_post_report_reply(
     messages = list(history) + [{"role": "user", "content": user_message}]
     system = _with_extra_instructions(
         f"{_post_report_system_prompt(calendar_end_date, now_str)}\n\n"
-        f"{_delivery_facts(birth_data.get('phone'))}\n\n"
+        f"{_delivery_facts(birth_data.get('phone'))} {AI_FACT}\n\n"
         f"{_language_directive(birth_data)}\n\n"
         f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n"
         f"Der Bericht des Kunden (bereits erhalten):\n{report_context}"

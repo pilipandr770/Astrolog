@@ -73,6 +73,14 @@ MAX_POST_REPORT_HISTORY_TURNS = 8
 # des Produkts (siehe auch die deutsche Standardsprache in claude_service.py).
 BERLIN_TZ = ZoneInfo("Europe/Berlin")
 
+# EU AI Act Art. 50: spätestens beim ersten Kontakt sagen, dass hier eine KI
+# antwortet. Fester Text aus dem Code, damit das Modell ihn nicht weglassen kann.
+AI_NOTICE = (
+    "ℹ️ Hinweis: Du schreibst hier mit einem KI-Assistenten, nicht mit einem Menschen. "
+    "Die Auswertungen entstehen mit KI auf Grundlage klassischer Quellenwerke und dienen "
+    "der Unterhaltung und Selbstreflexion."
+)
+
 
 def _now_in_berlin() -> datetime:
     return datetime.now(BERLIN_TZ)
@@ -149,6 +157,7 @@ def _handle_message_locked(phone: str, message: dict) -> None:
         state = conversation_state.get_or_create(phone)
 
     _capture_language_signal(phone, state, text)
+    _show_ai_notice_once(phone, state)
 
     current = state["state"]
 
@@ -182,6 +191,18 @@ def _handle_message_locked(phone: str, message: dict) -> None:
         _handle_sales_chat(phone, text, state)
 
     _mark_processed(phone, message_id, timestamp)
+
+
+def _show_ai_notice_once(phone: str, state: dict) -> None:
+    if state.get("ai_notice_at"):
+        return
+    try:
+        messaging.send_text(phone, AI_NOTICE)
+    except Exception:
+        # Nicht als gezeigt markieren — der nächste Kontakt versucht es erneut.
+        logger.exception("KI-Hinweis an %s konnte nicht gesendet werden", phone)
+        return
+    conversation_state.update(phone, ai_notice_at=_now_in_berlin().isoformat(timespec="seconds"))
 
 
 def _extract_text(phone: str, message: dict) -> str | None:
