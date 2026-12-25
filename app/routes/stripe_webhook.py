@@ -24,7 +24,8 @@ def stripe_webhook():
     if event["type"] == "checkout.session.completed":
         session = event["data"]["object"]
         phone = session.get("client_reference_id")
-        if phone:
+        # "web:…" sind Käufe von der Website, keine Chats
+        if phone and not phone.startswith("web:"):
             conversation_state.update(phone, paid=1, state="paid", stripe_session_id=session["id"])
             # TODO: здесь запустить генерацию отчёта и отправку PDF,
             # см. docs/TODO.md пункт 3.

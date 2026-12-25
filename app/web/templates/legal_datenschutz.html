@@ -1,0 +1,52 @@
+{% extends "_legal.html" %}
+{% block title %}Datenschutz{% endblock %}
+
+{% block legal %}
+<div lang="de">
+  <h1>Datenschutzhinweise</h1>
+
+  <h2>Verantwortlicher</h2>
+  <p class="pre">{{ operator or 'Siehe Impressum.' }}</p>
+
+  <h2>Welche Daten wir verarbeiten</h2>
+  <ul>
+    <li>Deine Frage an die Karten und die gezogenen Karten, um die Legung zu erstellen.</li>
+    <li>Deine E-Mail-Adresse, um den Bericht zuzustellen und dich anzumelden.</li>
+    <li>Zahlungsdaten verarbeitet Stripe. Wir sehen weder Karten- noch Kontonummern.</li>
+    <li>Technische Daten beim Aufruf (IP-Adresse, Zeit) in den Server-Protokollen. Für Tageslimits speichern wir nur einen verkürzten Prüfwert der IP-Adresse.</li>
+    <li>Ein Cookie, das deine Sitzung hält. Es ist technisch notwendig; Werbe- oder Analyse-Cookies setzen wir nicht.</li>
+  </ul>
+
+  <h2>Zweck und Rechtsgrundlage</h2>
+  <p>Vertragsanbahnung und -erfüllung (Art. 6 Abs. 1 lit. b DSGVO), gesetzliche Aufbewahrungspflichten
+    (lit. c) sowie die Abwehr von Missbrauch als berechtigtes Interesse (lit. f).</p>
+
+  <h2>Empfänger</h2>
+  <ul>
+    <li>Anthropic (USA): schreibt die Texte. Übermittelt werden Frage und Karten, nicht deine E-Mail-Adresse.</li>
+    <li>Stripe: Zahlungsabwicklung.</li>
+    <li>Hostinger: Betrieb des Servers.</li>
+    <li>Cloudflare: Namensauflösung der Domain.</li>
+    <li>Der E-Mail-Dienst, der unsere Nachrichten versendet.</li>
+  </ul>
+  <p>Für Übermittlungen in Länder außerhalb der EU gelten die Standardvertragsklauseln oder ein
+    Angemessenheitsbeschluss.</p>
+
+  <h2>Speicherdauer</h2>
+  <ul>
+    <li>Nicht bezahlte Legungen löschen wir nach 7 Tagen.</li>
+    <li>Bezahlte Legungen bleiben, bis du dein Konto im Kundenbereich löschst.</li>
+    <li>Rechnungs- und Zahlungsdaten bewahren wir so lange auf, wie es das Gesetz verlangt.</li>
+  </ul>
+
+  <h2>Deine Rechte</h2>
+  <p>Du kannst Auskunft, Berichtigung, Löschung, Einschränkung und Übertragung verlangen, einer
+    Verarbeitung widersprechen und dich bei einer Datenschutzaufsichtsbehörde beschweren. Export und
+    Löschung findest du auch direkt im Kundenbereich.</p>
+
+  <h2>Einsatz von KI</h2>
+  <p>Übersetzung und Bezug zu deiner Frage schreibt eine KI. Die Zitate stammen wörtlich aus Waites Buch.
+    Es findet keine Entscheidung mit rechtlicher Wirkung statt. Bitte nenne in deiner Frage keine
+    Gesundheitsdaten und keine Namen anderer Personen.</p>
+</div>
+{% endblock %}

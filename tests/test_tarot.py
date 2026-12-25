@@ -241,3 +241,11 @@ def test_whatsapp_gets_numbered_choices_instead_of_buttons():
         messaging.send_buttons("491", "Wähle:", dialog_manager.TAROT_BUTTONS)
     assert "1️⃣ 🔀 Karten mischen" in send.call_args.args[1]
     assert "2️⃣ ✋ Karten ziehen" in send.call_args.args[1]
+
+
+def test_each_position_gets_its_own_name_for_the_model():
+    cards = tarot.spread(tarot.shuffle_deck()[:10])
+    blocks = [claude_service._tarot_card_block(c) for c in cards]
+    assert "Du selbst" in blocks[6] and all("Du selbst" not in b for i, b in enumerate(blocks) if i != 6)
+    fixed = claude_service._tarot_card_block({**cards[0], "display_position": "Що на вас впливає", "display_name": "Вежа"})
+    assert "Що на вас впливає" in fixed and "Вежа" in fixed

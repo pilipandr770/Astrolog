@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ t('tarot_title') }}{% endblock %}
+
+{% block main %}
+<section class="cloth table-page">
+  <h1>{{ t('tarot_title') }}</h1>
+  <p class="lead">{{ t('tarot_lead') }}</p>
+
+  <div class="scene" data-tilt>{% include "_deck.html" %}</div>
+
+  <form class="ask" method="post" action="{{ url_for('web.shuffle', lang=lang) }}" data-ask>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="r" value="{{ reading.id if reading else '' }}">
+    <label for="question">{{ t('question_label') }}</label>
+    <textarea id="question" name="question" rows="2" minlength="10" maxlength="300" required
+              placeholder="{{ t('question_placeholder') }}" aria-describedby="question-hint">{{ reading.question if reading else (question or '') }}</textarea>
+    <p class="hint" id="question-hint">{{ t('question_hint') }}</p>
+
+    <p class="message" role="status" data-message>{% if error %}{{ t(error) if error.startswith('error_') else '' }}{% elif reading %}{{ t('shuffled_note') }}{% endif %}</p>
+
+    <div class="actions">
+      <button class="button{% if reading %} quiet{% endif %}" type="submit" data-shuffle>{{ t('btn_shuffle') }}</button>
+      <button class="button{% if not reading %} quiet{% endif %}" type="submit" data-draw
+              formaction="{{ url_for('web.draw', lang=lang) }}" formnovalidate
+              {% if not reading %}disabled{% endif %}>{{ t('btn_draw') }}</button>
+    </div>
+  </form>
+
+  <p class="book"><a href="https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot" rel="noopener">{{ t('book_link') }}</a></p>
+</section>
+{% endblock %}

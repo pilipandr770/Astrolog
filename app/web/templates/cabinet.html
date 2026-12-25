@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ t('cabinet_title') }}{% endblock %}
+
+{% block main %}
+<section class="paper page">
+  <h1>{{ t('cabinet_title') }}</h1>
+  {% if notice %}<p class="message" role="status">{{ t(notice) }}</p>{% endif %}
+  {% if dev_link %}<p><a href="{{ dev_link }}">{{ t('dev_link') }}</a></p>{% endif %}
+  {% if user %}<p class="muted">{{ t('logged_in_as').format(email=user.email) }}</p>{% endif %}
+
+  {% if readings %}
+  <ul class="readings">
+    {% for item in readings %}
+    {% set state = 'generating' if item.status == 'paid' else item.status %}
+    <li>
+      <a href="{{ url_for('web.reading', lang=lang, reading_id=item.id) }}">{{ item.question }}</a>
+      <span class="muted">{{ t('status_' ~ state) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ t('cabinet_empty') }}</p>
+  <p><a class="button" href="{{ url_for('web.table', lang=lang) }}">{{ t('btn_start') }}</a></p>
+  {% endif %}
+
+  {% if user %}
+    <p><a href="{{ url_for('web.export', lang=lang) }}">{{ t('btn_export') }}</a></p>
+    <form method="post" action="{{ url_for('web.logout', lang=lang) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="button quiet" type="submit">{{ t('btn_logout') }}</button>
+    </form>
+    <form class="danger" method="post" action="{{ url_for('web.delete_account', lang=lang) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="check"><input type="checkbox" name="confirm" value="1" required> <span>{{ t('delete_label') }}</span></label>
+      <button class="button quiet" type="submit">{{ t('btn_delete') }}</button>
+    </form>
+  {% elif email_login %}
+    <h2>{{ t('login_title') }}</h2>
+    <p>{{ t('login_hint') }}</p>
+    <form method="post" action="{{ url_for('web.cabinet', lang=lang) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label for="email">{{ t('email_label') }}</label>
+      <input id="email" name="email" type="email" required autocomplete="email" maxlength="254">
+      <button class="button" type="submit">{{ t('btn_send_link') }}</button>
+    </form>
+  {% else %}
+    <p class="muted">{{ t('email_unavailable') }}</p>
+  {% endif %}
+</section>
+{% endblock %}

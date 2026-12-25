@@ -1,0 +1,37 @@
+{% extends "_legal.html" %}
+{% block title %}AGB{% endblock %}
+
+{% block legal %}
+<div lang="de">
+  <h1>Allgemeine Geschäftsbedingungen</h1>
+
+  <h2>1. Anbieter und Geltung</h2>
+  <p class="pre">{{ operator or 'Siehe Impressum.' }}</p>
+  <p>Diese Bedingungen gelten für Bestellungen auf dieser Website durch Verbraucherinnen und Verbraucher
+    ab 18 Jahren.</p>
+
+  <h2>2. Leistung</h2>
+  <p>Du erhältst einen Bericht zu einer Tarot-Legung aus zehn Karten: die Zitate aus A. E. Waites
+    „The Pictorial Key to the Tarot“ (1911), eine mit KI erstellte Übersetzung und deren Bezug zu deiner
+    Frage, als Webseite und als PDF.</p>
+  <p>Der Bericht dient der Unterhaltung und Selbstreflexion. Er ist keine Vorhersage und keine
+    medizinische, rechtliche, psychologische oder finanzielle Beratung. Ein bestimmtes Ergebnis wird
+    nicht zugesagt.</p>
+
+  <h2>3. Vertragsschluss, Preis und Zahlung</h2>
+  <p>Mit dem Knopf „Zahlungspflichtig bestellen“ gibst du ein verbindliches Angebot ab; der Vertrag kommt
+    mit der erfolgreichen Zahlung zustande. Der Gesamtpreis beträgt einmalig {{ price }} €. Es entsteht kein Abonnement. Die Zahlung läuft über Stripe.</p>
+
+  <h2>4. Bereitstellung</h2>
+  <p>Der Bericht wird nach Zahlungseingang erstellt, in der Regel innerhalb weniger Minuten. Gelingt das
+    nicht, wiederholen wir die Erstellung. Kommt der Bericht nicht zustande, erstatten wir den Preis.</p>
+
+  <h2>5. Mängel und Haftung</h2>
+  <p>Es gelten die gesetzlichen Gewährleistungsrechte für digitale Produkte. Wir haften unbeschränkt bei
+    Vorsatz, grober Fahrlässigkeit und bei Verletzung von Leben, Körper oder Gesundheit; im Übrigen nur
+    bei Verletzung wesentlicher Vertragspflichten und begrenzt auf den vorhersehbaren Schaden.</p>
+
+  <h2>6. Widerruf</h2>
+  <p>Es gilt die <a href="{{ url_for('web.legal', lang=lang, page='widerruf') }}">Widerrufsbelehrung</a>.</p>
+</div>
+{% endblock %}

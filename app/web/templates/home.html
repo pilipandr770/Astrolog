@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block main %}
+<section class="cloth hero">
+  <div class="hero-words">
+    <h1>{{ t('home_title') }}</h1>
+    <p>{{ t('home_lead') }}</p>
+    <p><a class="button" href="{{ url_for('web.table', lang=lang) }}">{{ t('btn_start') }}</a></p>
+  </div>
+  <div class="scene" data-tilt>
+    <div class="showcase" aria-hidden="true">
+      {% include "_deck.html" %}
+      <img class="fan fan-1" src="{{ url_for('web.card_image', card_id='major_01') }}" alt="">
+      <img class="fan fan-2" src="{{ url_for('web.card_image', card_id='major_00') }}" alt="">
+      <img class="fan fan-3" src="{{ url_for('web.card_image', card_id='major_17') }}" alt="">
+    </div>
+  </div>
+</section>
+
+<section class="paper">
+  <h2>{{ t('how_title') }}</h2>
+  <ol class="steps">
+    <li>{{ t('how_1') }}</li>
+    <li>{{ t('how_2') }}</li>
+    <li>{{ t('how_3') }}</li>
+  </ol>
+</section>
+
+<section class="paper book-page">
+  <h2>{{ t('quote_title') }}</h2>
+  <figure>
+    <img src="{{ url_for('web.card_image', card_id='major_00') }}" alt="{{ fool_name }}" width="180">
+    <figcaption>
+      <blockquote lang="en">{{ quote }}</blockquote>
+      <p class="source">A. E. Waite, <cite lang="en">The Pictorial Key to the Tarot</cite>, 1911</p>
+      <p class="muted">{{ t('quote_note') }}</p>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="paper">
+  <h2>{{ t('services_title') }}</h2>
+  <ul class="services">
+    <li>
+      <h3>{{ t('service_tarot') }}</h3>
+      <p>{{ t('service_tarot_text') }}</p>
+      <a class="button small" href="{{ url_for('web.table', lang=lang) }}">{{ t('status_here') }}</a>
+    </li>
+    {% for key in ('jyotish', 'lalkitab') %}
+    <li>
+      <h3>{{ t('service_' ~ key) }}</h3>
+      <p>{{ t('service_' ~ key ~ '_text') }}</p>
+      {% if bot_url %}<a href="{{ bot_url }}" rel="noopener">{{ t('status_bot') }}</a>{% else %}<span class="muted">{{ t('status_bot') }}</span>{% endif %}
+    </li>
+    {% endfor %}
+    <li>
+      <h3>{{ t('service_numerology') }}</h3>
+      <p>{{ t('service_numerology_text') }}</p>
+      <span class="muted">{{ t('status_soon') }}</span>
+    </li>
+  </ul>
+</section>
+{% endblock %}

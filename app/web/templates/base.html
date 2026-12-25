@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('home_title') }}{% endblock %} — Astrolog</title>
+  <meta name="description" content="{{ t('site_description') }}">
+  {% for code in languages %}<link rel="alternate" hreflang="{{ code }}" href="{{ path_in(code) }}">
+  {% endfor %}
+  <link rel="icon" href="{{ url_for('static', filename='card-back.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+  <script src="{{ url_for('static', filename='table.js') }}" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ url_for('web.home', lang=lang) }}">Astrolog</a>
+    <nav class="main-nav">
+      <a href="{{ url_for('web.table', lang=lang) }}">{{ t('nav_tarot') }}</a>
+      <a href="{{ url_for('web.cabinet', lang=lang) }}">{{ t('nav_cabinet') }}</a>
+    </nav>
+    <ul class="langs">
+      {% for code, label in languages.items() %}
+      <li><a href="{{ path_in(code) }}" lang="{{ code }}" title="{{ label }}"{% if code == lang %} aria-current="true"{% endif %}>{{ code }}</a></li>
+      {% endfor %}
+    </ul>
+  </header>
+
+  <main>{% block main %}{% endblock %}</main>
+
+  <footer class="foot">
+    <p>{{ t('footer_note') }}</p>
+    <ul>
+      <li><a href="{{ url_for('web.legal', lang=lang, page='impressum') }}">{{ t('legal_impressum') }}</a></li>
+      <li><a href="{{ url_for('web.legal', lang=lang, page='datenschutz') }}">{{ t('legal_privacy') }}</a></li>
+      <li><a href="{{ url_for('web.legal', lang=lang, page='agb') }}">{{ t('legal_terms') }}</a></li>
+      <li><a class="withdraw" href="{{ url_for('web.legal', lang=lang, page='widerruf') }}">{{ t('legal_withdrawal') }}</a></li>
+    </ul>
+  </footer>
+</body>
+</html>

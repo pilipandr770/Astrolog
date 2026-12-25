@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block main %}
+<section class="paper page legal">
+  {% block draft %}{% if draft %}<p class="message">{{ t('legal_draft') }}</p>{% endif %}{% endblock %}
+  {% if lang != 'de' %}<p class="muted">{{ t('legal_german_only') }}</p>{% endif %}
+  {% block legal %}{% endblock %}
+</section>
+{% endblock %}

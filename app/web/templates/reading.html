@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ t('spread_title') }}{% endblock %}
+
+{% macro turned(card) %}{% if card.reversed %} ({{ t('card_reversed') }}){% endif %}{% endmacro %}
+
+{% block main %}
+<section class="cloth table-page">
+  <h1>{{ result.title if result else t('spread_title') }}</h1>
+  <p class="lead">{{ reading.question }}</p>
+
+  <div class="scene" data-tilt>
+    <div class="cross" {% if deal %}data-deal{% endif %}>
+      {% for card in cards %}
+      <a class="slot slot-{{ card.number }}" href="#card-{{ card.number }}" title="{{ card.number }}. {{ card.place }}: {{ card.label }}{{ turned(card) }}">
+        <span class="flip">
+          <span class="face"><img {% if card.reversed %}class="reversed"{% endif %} src="{{ url_for('web.card_image', card_id=card.card_id) }}" alt="{{ card.label }}"></span>
+          <span class="back" aria-hidden="true"></span>
+        </span>
+        <span class="number">{{ card.number }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <ol class="legend">
+    {% for card in cards %}
+    <li id="card-{{ card.number }}"><span>{{ card.place }}</span> {{ card.label }}{{ turned(card) }}</li>
+    {% endfor %}
+  </ol>
+</section>
+
+{% if result %}
+  <section class="paper book-page">
+    <p><a class="button" href="{{ url_for('web.pdf', lang=lang, reading_id=reading.id) }}">{{ t('btn_pdf') }}</a></p>
+    <p class="muted">{{ about }}</p>
+    {% for card in cards %}
+    {% set text = result.cards[loop.index0] %}
+    <figure>
+      <img {% if card.reversed %}class="reversed"{% endif %} src="{{ url_for('web.card_image', card_id=card.card_id) }}" alt="" width="180" loading="lazy">
+      <figcaption>
+        <h2>{{ card.number }}. {{ text.position_name }}: {{ text.card_name }}{% if card.reversed %} ({{ result.labels.reversed }}){% endif %}</h2>
+        <p class="muted">{{ text.position_meaning }}</p>
+        <h3>{{ t('book_says') }}</h3>
+        <blockquote lang="en">{{ card.meaning }}</blockquote>
+        <h3>{{ t('translation_title') }}</h3>
+        <p>{{ text.translation }}</p>
+        <h3>{{ t('for_you_title') }}</h3>
+        <p>{{ text.for_you }}</p>
+      </figcaption>
+    </figure>
+    {% endfor %}
+    <h2>{{ t('summary_title') }}</h2>
+    {% for paragraph in result.summary.split('\n') if paragraph.strip() %}<p>{{ paragraph }}</p>{% endfor %}
+    <ul>{% for point in result.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+  </section>
+
+{% elif reading.status in ('paid', 'generating', 'failed') %}
+  <section class="paper book-page" data-status-url="{{ url_for('web.status', lang=lang, reading_id=reading.id) }}" data-status="{{ reading.status }}">
+    <h2>{{ t('generating_title') }}</h2>
+    <p role="status">{{ t('failed_text') if reading.status == 'failed' else t('generating_text') }}</p>
+  </section>
+
+{% else %}
+  {% set first = cards[0] %}
+  <section class="paper book-page">
+    <h2>{{ t('first_card') }}: {{ first.label }}{{ turned(first) }}</h2>
+    <figure>
+      <img {% if first.reversed %}class="reversed"{% endif %} src="{{ url_for('web.card_image', card_id=first.card_id) }}" alt="" width="180">
+      <figcaption>
+        <p class="muted">{{ first.place }}</p>
+        <h3>{{ t('book_says') }}</h3>
+        <blockquote lang="en">{{ first.meaning }}</blockquote>
+        {% if reading.teaser %}
+          <p class="teaser">{{ reading.teaser }}</p>
+        {% else %}
+          <p class="teaser" role="status" data-teaser-url="{{ url_for('web.teaser', lang=lang, reading_id=reading.id) }}"
+             data-csrf="{{ csrf_token() }}" data-failed="{{ t('teaser_unavailable') }}">{{ t('teaser_loading') }}</p>
+        {% endif %}
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="paper buy">
+    <h2>{{ t('buy_title') }}</h2>
+    <p>{{ t('buy_text') }}</p>
+    {% if sales_open %}
+    <p><strong>{{ t('price_line').format(price=price) }}</strong></p>
+    <form method="post" action="{{ url_for('web.checkout', lang=lang, reading_id=reading.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if error.startswith('error_') %}<p class="message" role="alert">{{ t(error) }}</p>{% endif %}
+      <label for="email">{{ t('email_label') }}</label>
+      <input id="email" name="email" type="email" required autocomplete="email" maxlength="254" aria-describedby="email-hint">
+      <p class="hint" id="email-hint">{{ t('email_hint') }}</p>
+      <label class="check"><input type="checkbox" name="terms" value="1" required> <span>{{ t('consent_terms') }}
+        <a href="{{ url_for('web.legal', lang=lang, page='agb') }}">{{ t('legal_terms') }}</a>,
+        <a href="{{ url_for('web.legal', lang=lang, page='datenschutz') }}">{{ t('legal_privacy') }}</a></span></label>
+      <label class="check"><input type="checkbox" name="digital" value="1" required> <span>{{ t('consent_digital') }}</span></label>
+      <button class="button" type="submit">{{ t('btn_buy').format(price=price) }}</button>
+    </form>
+    {% else %}
+    <p class="muted">{{ t('sales_closed') }}</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

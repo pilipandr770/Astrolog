@@ -1,0 +1,158 @@
+"""Datenzugriff der Website: Kunden, Login-Links, Legungen, Tageslimits."""
+import hashlib
+import secrets
+import time
+from datetime import date
+from contextlib import closing
+
+from app.db import get_connection
+
+LOGIN_TOKEN_SECONDS = 30 * 60
+
+
+def _execute(sql: str, params=()) -> int:
+    with closing(get_connection()) as conn, conn:
+        return conn.execute(sql, params).rowcount
+
+
+def _rows(sql: str, params=()) -> list[dict]:
+    with closing(get_connection()) as conn:
+        return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
+
+def _one(sql: str, params=()) -> dict | None:
+    rows = _rows(sql, params)
+    return rows[0] if rows else None
+
+
+# --- Legungen -----------------------------------------------------------
+
+def create_reading(lang: str, question: str, deck: str) -> str:
+    reading_id, now = secrets.token_urlsafe(16), int(time.time())
+    _execute(
+        "INSERT INTO web_readings (id, lang, question, deck, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (reading_id, lang, question, deck, now, now),
+    )
+    return reading_id
+
+
+def get_reading(reading_id: str) -> dict | None:
+    return _one("SELECT * FROM web_readings WHERE id = ?", (reading_id,))
+
+
+def update_reading(reading_id: str, **fields) -> None:
+    fields["updated_at"] = int(time.time())
+    columns = ", ".join(f"{name} = ?" for name in fields)
+    _execute(f"UPDATE web_readings SET {columns} WHERE id = ?", (*fields.values(), reading_id))
+
+
+def move(reading_id: str, from_status: str, to_status: str) -> bool:
+    """Statuswechsel nur, wenn der alte Status noch stimmt — so bearbeitet nie
+    mehr als ein Thread dieselbe Zahlung oder Legung."""
+    return _execute(
+        "UPDATE web_readings SET status = ?, updated_at = ? WHERE id = ? AND status = ?",
+        (to_status, int(time.time()), reading_id, from_status),
+    ) == 1
+
+
+def readings_with_status(status: str) -> list[dict]:
+    return _rows("SELECT * FROM web_readings WHERE status = ?", (status,))
+
+
+def readings_of(user_id: int | None, ids: list[str]) -> list[dict]:
+    """Legungen mit gezogenen Karten: die des Kontos und die aus diesem Browser."""
+    marks = ", ".join("?" for _ in ids) or "NULL"
+    return _rows(
+        f"SELECT * FROM web_readings WHERE spread IS NOT NULL AND (user_id = ? OR id IN ({marks})) "
+        "ORDER BY created_at DESC",
+        (user_id, *ids),
+    )
+
+
+def purge_unpaid(older_than_seconds: int) -> int:
+    """Nicht bezahlte Legungen enthalten eine persönliche Frage — nicht aufheben."""
+    return _execute(
+        "DELETE FROM web_readings WHERE status IN ('shuffled', 'drawn', 'awaiting_payment') AND created_at < ?",
+        (int(time.time()) - older_than_seconds,),
+    )
+
+
+# --- Konten ---------------------------------------------------------------
+
+def user_for_email(email: str, lang: str) -> int:
+    _execute(
+        "INSERT OR IGNORE INTO web_users (email, lang, created_at) VALUES (?, ?, ?)",
+        (email, lang, int(time.time())),
+    )
+    return _one("SELECT id FROM web_users WHERE email = ?", (email,))["id"]
+
+
+def get_user(user_id: int) -> dict | None:
+    return _one("SELECT * FROM web_users WHERE id = ?", (user_id,))
+
+
+def find_user(email: str) -> dict | None:
+    return _one("SELECT * FROM web_users WHERE email = ?", (email,))
+
+
+def delete_user(user_id: int) -> list[str]:
+    """Löscht Konto und Legungen, gibt die IDs der Legungen zurück (für die PDFs)."""
+    ids = [r["id"] for r in _rows("SELECT id FROM web_readings WHERE user_id = ?", (user_id,))]
+    user = get_user(user_id)
+    _execute("DELETE FROM web_readings WHERE user_id = ?", (user_id,))
+    if user:
+        _execute("DELETE FROM web_login_tokens WHERE email = ?", (user["email"],))
+    _execute("DELETE FROM web_users WHERE id = ?", (user_id,))
+    return ids
+
+
+# --- Login-Links: gespeichert wird nur der Hash, jeder gilt einmal -------
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_login_token(email: str) -> str:
+    token = secrets.token_urlsafe(32)
+    _execute("DELETE FROM web_login_tokens WHERE expires_at < ?", (int(time.time()),))
+    _execute(
+        "INSERT INTO web_login_tokens (token_hash, email, expires_at) VALUES (?, ?, ?)",
+        (_hash(token), email, int(time.time()) + LOGIN_TOKEN_SECONDS),
+    )
+    return token
+
+
+def peek_login_token(token: str) -> str | None:
+    row = _one(
+        "SELECT email FROM web_login_tokens WHERE token_hash = ? AND expires_at >= ?",
+        (_hash(token), int(time.time())),
+    )
+    return row["email"] if row else None
+
+
+def consume_login_token(token: str) -> str | None:
+    email = peek_login_token(token)
+    if email and _execute("DELETE FROM web_login_tokens WHERE token_hash = ?", (_hash(token),)) == 1:
+        return email
+    return None
+
+
+# --- Limits und Widerrufe --------------------------------------------------
+
+def hit(key: str, limit: int) -> bool:
+    """Zählt einen Vorgang für heute; False, wenn das Limit erreicht ist."""
+    today = date.today().isoformat()
+    with closing(get_connection()) as conn, conn:
+        conn.execute("DELETE FROM web_usage WHERE day < ?", (today,))
+        conn.execute("INSERT OR IGNORE INTO web_usage (key, day, count) VALUES (?, ?, 0)", (key, today))
+        return conn.execute(
+            "UPDATE web_usage SET count = count + 1 WHERE key = ? AND day = ? AND count < ?",
+            (key, today, limit),
+        ).rowcount == 1
+
+
+def add_withdrawal(name: str, email: str, reference: str) -> None:
+    _execute(
+        "INSERT INTO web_withdrawals (name, email, reference, created_at) VALUES (?, ?, ?, ?)",
+        (name, email, reference, int(time.time())),
+    )

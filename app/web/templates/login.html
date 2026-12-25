@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t('login_confirm') }}{% endblock %}
+
+{% block main %}
+<section class="paper page">
+  <h1>{{ t('login_confirm') }}</h1>
+  {% if valid %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="button" type="submit">{{ t('btn_login') }}</button>
+  </form>
+  {% else %}
+  <p>{{ t('link_invalid') }}</p>
+  <p><a href="{{ url_for('web.cabinet', lang=lang) }}">{{ t('nav_cabinet') }}</a></p>
+  {% endif %}
+</section>
+{% endblock %}

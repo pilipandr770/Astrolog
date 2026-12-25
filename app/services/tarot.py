@@ -20,6 +20,19 @@ METHOD = "tarot"
 SPREAD_SIZE = 10
 SOURCE_LINE = "A. E. Waite, The Pictorial Key to the Tarot (1911)"
 
+# Die zehn Plätze des keltischen Kreuzes, an die fragende Person gerichtet
+POSITION_NAMES = {
+    "de": ["Was auf dich wirkt", "Was dir entgegensteht", "Dein Ziel", "Das Fundament", "Was hinter dir liegt",
+           "Was auf dich zukommt", "Du selbst", "Dein Umfeld", "Hoffnungen und Befürchtungen",
+           "Worauf es hinausläuft"],
+    "ru": ["Что на вас влияет", "Что вам препятствует", "Ваша цель", "Основа дела", "Уходящее",
+           "Приближающееся", "Вы сами", "Ваше окружение", "Надежды и опасения", "Чем всё завершится"],
+    "uk": ["Що на вас впливає", "Що вам перешкоджає", "Ваша мета", "Основа справи", "Те, що минає",
+           "Те, що наближається", "Ви самі", "Ваше оточення", "Надії та побоювання", "Чим усе завершиться"],
+    "en": ["What covers you", "What crosses you", "Your aim", "The foundation", "What is behind you",
+           "What is before you", "Yourself", "Your surroundings", "Hopes and fears", "What will come"],
+}
+
 # Echter Zufall (os.urandom), keine vorhersagbare Folge
 _random = secrets.SystemRandom()
 

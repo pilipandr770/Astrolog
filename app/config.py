@@ -51,6 +51,26 @@ class Config:
     )
     TAROT_PRICE_EUR = os.getenv("TAROT_PRICE_EUR") or REPORT_PRICE_EUR
 
+    # --- Website (web_app.py, app/web/) ---
+    # Öffentliche Adresse; Zahlungs-Rücksprung und Login-Links werden NUR
+    # daraus gebaut, nie aus dem Host-Header der Anfrage.
+    WEB_BASE_URL = os.getenv("WEB_BASE_URL", "").rstrip("/")
+    # Verkauf erst einschalten, wenn Rechtstexte geprüft und E-Mail eingerichtet sind.
+    WEB_SALES_ENABLED = os.getenv("WEB_SALES_ENABLED", "false").lower() == "true"
+    # Nur für die lokale Entwicklung: Login-Link auf der Seite statt per E-Mail.
+    WEB_DEV_MODE = os.getenv("WEB_DEV_MODE", "false").lower() == "true"
+    # Kostenlose Kostproben kosten je eine API-Anfrage.
+    WEB_TEASERS_PER_IP_PER_DAY = int(os.getenv("WEB_TEASERS_PER_IP_PER_DAY", "5"))
+    WEB_TEASERS_PER_DAY = int(os.getenv("WEB_TEASERS_PER_DAY", "200"))
+    # Name, Anschrift und E-Mail des Anbieters für Widerrufsbelehrung und AGB
+    LEGAL_OPERATOR = os.getenv("LEGAL_OPERATOR", "")
+    LEGAL_TAX_NOTE = os.getenv("LEGAL_TAX_NOTE", "")
+    SMTP_HOST = os.getenv("SMTP_HOST", "")
+    SMTP_PORT = int(os.getenv("SMTP_PORT", "465"))
+    SMTP_USER = os.getenv("SMTP_USER", "")
+    SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+    MAIL_FROM = os.getenv("MAIL_FROM", "")
+
     # Kleines, günstiges Modell für die Übersetzung der festen Bot-Texte in
     # die Sprache des Kunden (app/services/translator.py).
     TRANSLATE_MODEL = os.getenv("TRANSLATE_MODEL", "claude-haiku-4-5")

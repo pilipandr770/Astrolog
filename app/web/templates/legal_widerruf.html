@@ -1,0 +1,43 @@
+{% extends "_legal.html" %}
+{% block title %}{{ t('legal_withdrawal') }}{% endblock %}
+
+{% block legal %}
+<h1>{{ t('legal_withdrawal') }}</h1>
+
+{% if done %}
+  <p class="message" role="status">{{ t('withdraw_done' if mail_ready else 'withdraw_stored') }}</p>
+{% else %}
+  {% if notice %}<p class="message" role="alert">{{ t(notice) }}</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="name">{{ t('withdraw_name') }}</label>
+    <input id="name" name="name" required maxlength="120" autocomplete="name">
+    <label for="email">{{ t('withdraw_email') }}</label>
+    <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+    <label for="reference">{{ t('withdraw_ref') }}</label>
+    <input id="reference" name="reference" maxlength="200">
+    <button class="button" type="submit">{{ t('btn_withdraw') }}</button>
+  </form>
+{% endif %}
+
+<div lang="de">
+  <h2>Widerrufsbelehrung</h2>
+  <p>Du hast das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die
+    Frist beträgt vierzehn Tage ab dem Tag des Vertragsschlusses.</p>
+  <p>Um dein Widerrufsrecht auszuüben, musst du uns mit einer eindeutigen Erklärung über deinen Entschluss
+    informieren. Du kannst dafür das Formular oben benutzen oder uns schreiben:</p>
+  <p class="pre">{{ operator or 'Anschrift und E-Mail: siehe Impressum.' }}</p>
+  <p>Zur Wahrung der Frist reicht es, die Mitteilung vor Ablauf der Frist abzusenden. Nutzt du das
+    Formular, bestätigen wir den Eingang unverzüglich per E-Mail.</p>
+
+  <h2>Folgen des Widerrufs</h2>
+  <p>Wenn du diesen Vertrag widerrufst, zahlen wir alle Zahlungen, die wir von dir erhalten haben,
+    unverzüglich und spätestens binnen vierzehn Tagen ab Eingang der Mitteilung zurück, mit demselben
+    Zahlungsmittel und ohne Entgelte dafür.</p>
+
+  <h2>Erlöschen des Widerrufsrechts</h2>
+  <p>Bei digitalen Inhalten und Dienstleistungen erlischt das Widerrufsrecht, wenn wir die Leistung
+    vollständig erbracht haben, nachdem du ausdrücklich verlangt hast, dass wir vor Ablauf der Frist
+    beginnen, und bestätigt hast, dass du damit dein Widerrufsrecht verlierst.</p>
+</div>
+{% endblock %}

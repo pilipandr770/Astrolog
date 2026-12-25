@@ -68,6 +68,49 @@ CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
 );
+
+-- Website (app/web): Kunden, Login-Links, Legungen, Tageslimits, Widerrufe
+CREATE TABLE IF NOT EXISTS web_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    lang TEXT,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS web_login_tokens (
+    token_hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS web_readings (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER,
+    lang TEXT NOT NULL,
+    question TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'shuffled',
+    deck TEXT,
+    spread TEXT,
+    teaser TEXT,
+    interpretation TEXT,
+    stripe_session_id TEXT,
+    consent_at INTEGER,
+    price_cents INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS web_usage (
+    key TEXT NOT NULL,
+    day TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    PRIMARY KEY (key, day)
+);
+CREATE TABLE IF NOT EXISTS web_withdrawals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    reference TEXT,
+    created_at INTEGER NOT NULL
+);
 """
 
 

@@ -1,0 +1,26 @@
+{% extends "_legal.html" %}
+{% block title %}Impressum{% endblock %}
+{# Das Impressum ist kein Entwurf: die Angaben kommen aus der Konfiguration des Anbieters #}
+{% block draft %}{% if not operator %}{{ super() }}{% endif %}{% endblock %}
+
+{% block legal %}
+<div lang="de">
+  <h1>Impressum</h1>
+  {% if operator %}
+  <h2>Angaben gemäß § 5 DDG</h2>
+  <p class="pre">{{ operator }}</p>
+  {% if tax_note %}
+  <h2>Umsatzsteuer</h2>
+  <p class="pre">{{ tax_note }}</p>
+  {% endif %}
+  <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
+  <p>Der oben genannte Anbieter.</p>
+  <h2>Streitschlichtung</h2>
+  <p>Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer
+    Verbraucherschlichtungsstelle teilzunehmen.</p>
+  {% else %}
+  <p>Die Angaben zum Anbieter stehen im
+    <a href="https://www.andrii-it.de/impressum?lang=de" rel="noopener">Impressum von andrii-it.de</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

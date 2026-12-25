@@ -65,6 +65,10 @@ def _language_directive(birth_data: dict) -> str:
     Sprachnachrichten explizit erkannt) oder language_sample (Textprobe
     der ersten Nutzernachricht). Ohne beides: Deutsch als Standardsprache.
     """
+    # Die Website kennt die Sprache aus der Adresse (/ru/, /de/ …)
+    chosen = (birth_data or {}).get("language")
+    if chosen:
+        return f"Schreibe die gesamte Antwort auf {chosen}. {ADDRESS_RULE}"
     hint = (birth_data or {}).get("language_hint")
     sample = (birth_data or {}).get("language_sample")
     if hint:
@@ -943,14 +947,22 @@ Das Geschlecht der fragenden Person ist unbekannt — formuliere geschlechtsneut
 - Nichts als sichere Vorhersage darstellen; keine Tatsachenbehauptungen zu Gesundheit, Geld \
 oder Recht. Stehen im Buch Wörter wie Tod oder Krankheit, sage, dass es die historischen \
 Worte des Autors sind und keine Vorhersage.
+- Kein Briefstil und keine Anrede wie "lieber Freund" oder "дорогой друг".
 - Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, keine Emojis, kein Markdown."""
 
 
 def _tarot_card_block(card: dict) -> str:
+    # Die Website gibt die Namen in der Zielsprache vor, der Bot übersetzt die deutschen
+    place = card.get("display_position") or (
+        f"{tarot.POSITION_NAMES['de'][card['number'] - 1]} (in die Zielsprache übersetzen)"
+    )
+    called = f"So heißt die Karte in der Antwort: {card['display_name']}\n" if card.get("display_name") else ""
     return (
         f"Position {card['number']}: {card['position']}\n"
+        f"Name der Position für die fragende Person: {place}\n"
         f"Positionstext aus dem Buch: {card['position_text']}\n"
         f"Karte: {card['name']}{' (umgekehrt)' if card['reversed'] else ''}\n"
+        f"{called}"
         f"Deutung aus dem Buch: {card['meaning']}"
     )
 
@@ -997,8 +1009,7 @@ TAROT_READING_TOOL = {
                 "items": {
                     "type": "object",
                     "properties": {
-                        "position_name": {"type": "string", "description": "Name der Position, ohne Nummer, direkt an die fragende Person gerichtet: Himself = 'Du selbst' "
-                        "(russisch 'Вы сами'), His house = 'Dein Umfeld' ('Ваше окружение'); nie 'der Mensch'"},
+                        "position_name": {"type": "string", "description": "Genau der vorgegebene 'Name der Position' in der Zielsprache, ohne Nummer und ohne Zusatz in Klammern"},
                         "card_name": {"type": "string", "description": "Nur der Kartenname, übersetzt, ohne Zusatz wie umgekehrt"},
                         "position_meaning": {"type": "string", "description": "Ein kurzer Satz, an die fragende Person gerichtet: was diese Position bedeutet, nur nach dem Positionstext aus dem Buch"},
                         "translation": {"type": "string", "description": "Getreue Übersetzung der Buchdeutung"},
