@@ -133,6 +133,16 @@ def _delivery_facts(phone: str | None) -> str:
     )
 
 
+# Für Lal Kitab gibt es keine freie Ausgabe des Buchs — darum darf der Bot weder
+# ein Originalbuch als Quelle behaupten noch daraus zitieren.
+LAL_KITAB_SOURCE_RULE = (
+    "Herkunft der Lal-Kitab-Deutungen: Sage dazu nur „nach dem System Lal Kitab“ (in der "
+    "Sprache des Kunden, z.B. „по системе Лал Китаб“). Behaupte nie, dass sie aus einem "
+    "Originalbuch, einem historischen Werk oder einem Quelltext stammen, nenne dazu weder "
+    "Ausgabe noch Autor noch Jahr und gib nichts als Buchzitat aus. Stehen in deinen Daten "
+    "Bedingungen „aus dem Quelltext“, erwähne diesen Text nicht."
+)
+
 START_INTAKE_TOOL = {
     "name": "start_intake",
     "description": (
@@ -178,10 +188,10 @@ Erkläre bei Bedarf ehrlich und konkret, wie der Service funktioniert:
 astronomischen Berechnungsprogramm (Swiss Ephemeris) exakt berechnet — das ist \
 überprüfbare Astronomie/Mathematik, keine Vermutung. Das gilt für BEIDE Methoden \
 gleichermaßen.
-- Die BEDEUTUNG dieser Positionen wird — je nach gewählter Methode — aus einer \
-etablierten, weit verbreiteten Quelle der jeweiligen Tradition abgeleitet (einem \
-anerkannten historischen Werk dieser astrologischen Schule) — keine frei \
-erfundenen Deutungen.
+- Die BEDEUTUNG dieser Positionen folgt den Regeln der gewählten Methode — keine \
+frei erfundenen Deutungen. Bei Jyotish wird sie aus einem anerkannten historischen \
+Werk dieser Schule abgeleitet (Brihat Parashara Hora Shastra).
+- {LAL_KITAB_SOURCE_RULE}
 - Ablauf: zuerst die Methode klären (siehe oben), dann Geburtsdatum, -zeit und \
 -ort → kostenlose kurze Kostprobe (1-2 Erkenntnisse aus der Karte, in der \
 gewählten Methode) → bei Interesse ein ausführlicher, persönlicher PDF-Bericht \
@@ -254,7 +264,7 @@ und ein Monats-Stundenkalender) folgt als PDF direkt in diesen Chat (nie per E-M
 sobald die Zahlung abgeschlossen ist \
 — der Zahlungslink kommt in der nächsten Nachricht separat, erwähne ihn nur kurz, \
 ohne ihn selbst zu enthalten.
-- Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen."""
+- Kein Fachjargon-Overkill, keine medizinischen/rechtlichen/finanziellen Aussagen.""" + "\n\n" + LAL_KITAB_SOURCE_RULE
 
 
 def _with_extra_instructions(base_prompt: str) -> str:
@@ -299,7 +309,7 @@ Familie des Nutzers hinzu.
 Schreibe klar, ohne Fachjargon-Überladung. Füge am Ende einen kurzen Hinweis hinzu, \
 dass die Auswertung der Unterhaltung und Selbstreflexion dient und keine \
 medizinische, rechtliche oder finanzielle Beratung ersetzt (in derselben Sprache \
-wie der Rest der Auswertung)."""
+wie der Rest der Auswertung).""" + "\n\n" + LAL_KITAB_SOURCE_RULE
 
 
 START_RENEWAL_TOOL = {
@@ -366,7 +376,10 @@ def _format_today_dasha(today_dasha: dict | None) -> str:
     )
 
 
-def _post_report_system_prompt(calendar_end_date: str | None, now_str: str) -> str:
+def _post_report_system_prompt(calendar_end_date: str | None, now_str: str, method: str | None = None) -> str:
+    jyotish = method == "jyotish"
+    method_name = "Jyotish" if jyotish else "Lal-Kitab"
+    source_rule = "" if jyotish else f"\n\n{LAL_KITAB_SOURCE_RULE}"
     coverage_note = (
         f"Der Monats-Kalender seines Berichts deckt Ereignisse bis einschließlich "
         f"{calendar_end_date} ab. Jetziger Zeitpunkt: {now_str}."
@@ -376,7 +389,7 @@ def _post_report_system_prompt(calendar_end_date: str | None, now_str: str) -> s
     )
     return f"""Du bist die dritte von drei Rollen in diesem Service: nach dem \
 Verkaufsberater (Rolle 1) und dem Astrologen, der Karte und Bericht erstellt hat \
-(Rolle 2), bist du jetzt der persönliche Lal-Kitab-Astrologe UND Coach, der den \
+(Rolle 2), bist du jetzt der persönliche {method_name}-Astrologe UND Coach, der den \
 Kunden NACH Erhalt seines bezahlten PDF-Berichts begleitet.
 
 Der Kunde hat seinen Bericht bereits gelesen (der genaue Text steht unten als \
@@ -412,7 +425,7 @@ zusätzlich eine kurze, bestätigende Textantwort.
 
 Falls der Kunde erkennen lässt, dass er eine KOMPLETT NEUE Auswertung für eine \
 ANDERE Person möchte, weise ihn darauf hin, dass er dafür 'neu' schreiben kann \
-(das setzt auch die Geburtsdaten zurück, anders als die Fortsetzung)."""
+(das setzt auch die Geburtsdaten zurück, anders als die Fortsetzung).{source_rule}"""
 
 
 def generate_post_report_reply(
@@ -443,7 +456,7 @@ def generate_post_report_reply(
     """
     messages = list(history) + [{"role": "user", "content": user_message}]
     system = _with_extra_instructions(
-        f"{_tarot_coach_prompt(now_str) if birth_data.get('astro_method') == tarot.METHOD else _post_report_system_prompt(calendar_end_date, now_str)}\n\n"
+        f"{_tarot_coach_prompt(now_str) if birth_data.get('astro_method') == tarot.METHOD else _post_report_system_prompt(calendar_end_date, now_str, birth_data.get('astro_method'))}\n\n"
         f"{_delivery_facts(birth_data.get('phone'))} {AI_FACT}\n\n"
         f"{_language_directive(birth_data)}\n\n"
         f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n"

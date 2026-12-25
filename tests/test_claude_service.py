@@ -280,3 +280,14 @@ def test_coach_and_sales_prompts_rule_out_email_delivery():
     assert claude_service.CHAT_DELIVERY_FACT in sales
     assert claude_service.CHAT_DELIVERY_FACT in chat
     assert claude_service.CHAT_DELIVERY_FACT not in felix
+
+
+def test_lal_kitab_is_never_presented_as_quoted_from_a_book():
+    rule = claude_service.LAL_KITAB_SOURCE_RULE
+    assert rule in claude_service._sales_system_prompt()
+    assert rule in claude_service.TEASER_SYSTEM_PROMPT
+    assert rule in claude_service.SYSTEM_PROMPT
+    lal_kitab = claude_service._post_report_system_prompt(None, "jetzt", "lal_kitab")
+    assert rule in lal_kitab and "Lal-Kitab-Astrologe" in lal_kitab
+    jyotish = claude_service._post_report_system_prompt(None, "jetzt", "jyotish")
+    assert rule not in jyotish and "Jyotish-Astrologe" in jyotish
