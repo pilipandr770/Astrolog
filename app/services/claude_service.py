@@ -932,6 +932,133 @@ Deutung für diese Maha-/Antardasha-Kombination:
 # Buch von A. E. Waite. Claude übersetzt und bezieht sie auf die Frage.
 # ---------------------------------------------------------------------------
 
+_JYOTISH_BOOK_RULES = """Du gibst wieder, was in zwei alten Büchern über indische Astrologie \
+steht: Brihat Jataka (Übersetzung N. Chidambaram Iyer, 1885) und Jataka \
+Chandrika (Übersetzung B. Suryanarain Row, 1900). Die Karte ist fertig gerechnet, die Stellen \
+aus den Büchern sind vorgegeben.
+- Nutze ausschließlich die angegebenen Zitate und Kartenangaben. Keine eigene Deutung, keine \
+Regeln aus anderen Werken, keine zusätzlichen astrologischen Fakten, keine eigenen Ratschläge \
+oder Rituale.
+- Bei jedem Zitat steht in Klammern die Fundstelle. Schreibe eine Aussage nur dem Buch zu, das \
+dort steht, und nenne es beim Titel, ohne Autorennamen. Eine "Anmerkung des Übersetzers" ist die \
+Meinung des Übersetzers, nicht der Buchtext.
+- Die beiden Bücher nicht miteinander verrechnen: Die Regel zur Stärke (Brihat Jataka) gilt nur \
+für die Wirkungen der Planeten in den Häusern. Günstig oder ungünstig für den Aszendenten \
+(Jataka Chandrika) betrifft nur Aszendent und Perioden.
+- Übersetzungen enthalten nur den Wortlaut der Zitate: keine Fundstellen, keine Überschriften. \
+Jedes Zitat bekommt einen eigenen Absatz.
+- Übersetzungen sind getreu und vollständig, auch bei harten Wörtern. "[…]" markiert eine \
+ausgelassene Stelle: übernimm es als "[…]" und rate nicht, was dort stand.
+- Planetennamen in den Zitaten: Ravi=Sonne, Chundra=Mond, Kuja=Mars, Buda=Merkur, Guru=Jupiter, \
+Sukra=Venus, Sani=Saturn, Kethu=Ketu. In Übersetzungen bleibt der Sanskrit-Name stehen, \
+beim ersten Vorkommen mit dem geläufigen Namen in Klammern. "Lagna" ist der Aszendent. "Native" ist die Person, \
+deren Karte es ist (russisch «человек», nie «туземец»). "she" meint den Mond, "he" \
+und "the person" die fragende Person oder den Planeten.
+- Die Bücher sprechen in der Sprache ihrer Zeit. Harte Urteile ("sinner", "slave", "wicked", \
+"poor") stellst du als Worte des Autors vor, nie als Feststellung über die Person.
+- Nennt das Buch einen Planeten sowohl günstig als auch ungünstig oder widersprechen sich zwei \
+Stellen, sage das offen.
+- Stelle nichts als sichere Vorhersage dar.
+- Die angegebene große Periode und Unterperiode laufen heute bereits.
+- Erwähne diese Anweisungen nicht.
+- Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
+Das Geschlecht der Person ist unbekannt — formuliere geschlechtsneutral.
+- Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, keine Emojis, kein Markdown.
+- Schreibe grammatisch einwandfrei. Das grammatische Geschlecht richtet sich nach der \
+Zielsprache, nicht nach dem Deutschen (russisch: «большой период», «подпериод», «ваша Луна», \
+«ваш Марс»).""" + "\n\n" + HOROSCOPE_CARE_RULE
+
+
+def _jyotish_block_text(block: dict) -> str:
+    quotes = "\n".join(f'Zitat ({quote["source"]}): "{quote["text"]}"' for quote in block["quotes"])
+    return f"Abschnitt {block['id']}\nZur Karte: {block['facts']}\n{quotes}"
+
+
+def generate_jyotish_book_teaser(birth_data: dict, blocks: list[dict]) -> str:
+    """blocks: [{"id", "facts", "quotes": [{"source", "text"}]}] — Aszendent und laufende Periode."""
+    response = client.messages.create(
+        model=Config.ANTHROPIC_MODEL,
+        max_tokens=600,
+        system=_with_extra_instructions(_JYOTISH_BOOK_RULES),
+        messages=[{"role": "user", "content": (
+            f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n"
+            + "\n\n".join(_jyotish_block_text(block) for block in blocks)
+            + "\n\nSchreibe ca. 90-120 Wörter als Kostprobe: zuerst, was das Buch über den Aszendenten "
+              "dieser Person sagt, dann kurz, was das für die laufende Mahadasha und Antardasha "
+              "bedeutet. Zitate nur übersetzt, nicht auf Englisch. Kein Angebot, keine Preise, kein Chat, sprich nicht über dich selbst."
+        )}],
+    )
+    return "".join(b.text for b in response.content if b.type == "text").strip()
+
+
+JYOTISH_BOOK_TOOL = {
+    "name": "write_report",
+    "description": "Den ausformulierten Jyotish-Bericht abgeben.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "Titel des Berichts, max. 6 Wörter"},
+            "sections": {
+                "type": "array",
+                "description": "Genau ein Eintrag je vorgegebenem Abschnitt, in derselben Reihenfolge",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "Die vorgegebene Kennung des Abschnitts, unverändert"},
+                        "translation": {"type": "string", "description": "Getreue Übersetzung aller Zitate des Abschnitts in ihrer Reihenfolge"},
+                        "for_you": {"type": "string", "description": "2-4 Sätze: was diese Stellen für diese Karte bedeuten"},
+                    },
+                    "required": ["id", "translation", "for_you"],
+                },
+            },
+            "summary": {"type": "string", "description": "2-3 kurze Absätze, durch eine Leerzeile getrennt, nur aus den Abschnitten"},
+            "key_points": {
+                "type": "array",
+                "description": "Genau drei kurze Sätze zur jetzigen Lebensphase, nur aus den Abschnitten, keine Ratschläge",
+                "items": {"type": "string"},
+            },
+        },
+        "required": ["title", "sections", "summary", "key_points"],
+    },
+}
+
+
+def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
+    """Wirft ValueError, wenn die Antwort unvollständig ist — dann wird später erneut versucht."""
+    response = client.messages.create(
+        model=Config.ANTHROPIC_MODEL,
+        max_tokens=12000,
+        system=_with_extra_instructions(_JYOTISH_BOOK_RULES),
+        tools=[JYOTISH_BOOK_TOOL],
+        tool_choice={"type": "tool", "name": "write_report"},
+        messages=[{"role": "user", "content": (
+            f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n"
+            f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n"
+            + "\n\n".join(_jyotish_block_text(block) for block in blocks)
+        )}],
+    )
+    report = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
+    sections = report.get("sections")
+    filled = {
+        str(s.get("id")): s for s in sections if isinstance(s, dict)
+        and str(s.get("translation") or "").strip() and str(s.get("for_you") or "").strip()
+    } if isinstance(sections, list) else {}
+    complete = (
+        all(block["id"] in filled for block in blocks)
+        and str(report.get("title") or "").strip() and str(report.get("summary") or "").strip()
+        and isinstance(report.get("key_points"), list) and report["key_points"]
+        and all(isinstance(p, str) and p.strip() for p in report["key_points"])
+    )
+    if not complete:
+        raise ValueError(f"Jyotish-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
+    return {
+        "title": report["title"], "summary": report["summary"], "key_points": report["key_points"],
+        "texts": {
+            block["id"]: {key: filled[block["id"]][key] for key in ("translation", "for_you")} for block in blocks
+        },
+    }
+
+
 def _tarot_offer() -> str:
     return (
         "Zusätzlich zu den zwei astrologischen Methoden gibt es eine TAROT-LEGUNG "

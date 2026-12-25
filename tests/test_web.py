@@ -109,7 +109,7 @@ def test_every_language_has_every_text():
 def test_pages_in_four_languages_and_security_headers(site):
     client = _client(site)
     for lang in i18n.LANGUAGES:
-        for path in ("", "tarot", "lalkitab", "cabinet", "impressum", "datenschutz", "agb", "widerruf"):
+        for path in ("", "tarot", "lalkitab", "jyotish", "cabinet", "impressum", "datenschutz", "agb", "widerruf"):
             response = _get(client, f"/{lang}/{path}")
             assert response.status_code == 200, (lang, path)
             assert "script-src" not in response.headers["Content-Security-Policy"]
@@ -516,3 +516,109 @@ def test_old_database_gets_the_new_columns(tmp_path, monkeypatch):
     conn.close()
     init_db()
     assert store.get_reading("a")["service"] == "tarot"
+
+
+# --- Jyotish ----------------------------------------------------------------
+
+@pytest.fixture()
+def jyotish_site(horo, monkeypatch):
+    def teaser(birth_data, blocks):
+        horo.prompts.append((birth_data, blocks))
+        return f"Erster Blick ins Buch auf {birth_data['language']}"
+
+    def report(birth_data, blocks):
+        if horo.broken:
+            raise ValueError("unvollständig")
+        horo.prompts.append((birth_data, blocks))
+        return {
+            "title": "Zwei Bücher, eine Karte", "summary": "Eins.\nZwei.", "key_points": ["A"],
+            "texts": {b["id"]: {"translation": f"Übersetzt {b['id']}", "for_you": "<script>x</script>"} for b in blocks},
+        }
+
+    def pdf(path, *args):
+        with open(path, "wb") as f:
+            f.write(b"%PDF-1.4")
+
+    monkeypatch.setattr(claude_service, "generate_jyotish_book_teaser", teaser)
+    monkeypatch.setattr(claude_service, "generate_jyotish_book_report", report)
+    monkeypatch.setattr(pdf_generator, "generate_jyotish_book_pdf", pdf)
+    return horo
+
+
+def _jyotish(client, lang="de", **changes):
+    return _post(client, f"/{lang}/jyotish", **{**BIRTH, **changes})
+
+
+def test_jyotish_needs_the_birth_time(jyotish_site):
+    client = _client(jyotish_site)
+    for lang in i18n.LANGUAGES:
+        assert 'name="time_unknown"' not in _get(client, f"/{lang}/jyotish").get_data(as_text=True)
+    response = _jyotish(client, birth_time="", time_unknown="1")
+    assert response.status_code == 422
+    assert i18n.t("de", "error_time_needed") in response.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("lang", i18n.LANGUAGES)
+def test_jyotish_free_page_shows_chart_period_and_book_quote(jyotish_site, lang):
+    client = _client(jyotish_site)
+    reading_id = _horoscope_id(_jyotish(client, lang=lang))
+    response = _get(client, f"/{lang}/reading/{reading_id}")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert i18n.t(lang, "current_period_title") in page and "Jataka Chandrika" in page
+    assert "<svg" in page and i18n.t(lang, "jyotish_buy_text")[:40] in page
+    # Die Häuserzitate gibt es erst im bezahlten Bericht
+    assert "ch. XX" not in page and "Kap. XX" not in page and "гл. XX" not in page
+    assert not jyotish_site.prompts
+
+
+def test_jyotish_teaser_sends_no_birth_data(jyotish_site):
+    client = _client(jyotish_site)
+    reading_id = _horoscope_id(_jyotish(client, lang="ru"))
+    response = _post(client, f"/ru/reading/{reading_id}/teaser")
+    assert response.get_json()["text"] == "Erster Blick ins Buch auf Russisch"
+    birth_data, blocks = jyotish_site.prompts[0]
+    assert birth_data == {"language": "Russisch"}
+    assert [b["id"] for b in blocks] == ["lagna", "maha", "antar"]
+    # Das Modell erfährt, aus welchem Buch jede Stelle stammt
+    assert all(q["source"].startswith("Jataka Chandrika") and q["text"] for q in blocks[0]["quotes"])
+    sent = json.dumps(blocks, ensure_ascii=False)
+    assert "Frankfurt" not in sent and "12.03.1985" not in sent and "14:30" not in sent
+
+
+def test_jyotish_purchase_report_pdf_cabinet_and_export(jyotish_site):
+    client = _client(jyotish_site)
+    reading_id = _horoscope_id(_jyotish(client))
+    assert _buy(client, reading_id).status_code == 303
+    assert jyotish_site.sessions[0]["price_eur"] == "9.99"
+    assert "Jyotish" in jyotish_site.sessions[0]["product_name"]
+    jyotish_site.paid = True
+    service._last_check.clear()
+    assert _get(client, f"/de/reading/{reading_id}/status").get_json()["status"] == "ready"
+
+    page = _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
+    assert "Zwei Bücher, eine Karte" in page and "Übersetzt Moon" in page
+    # Zitate und Fundstellen kommen aus den Büchern, nicht vom Modell
+    assert "Brihat Jataka, Kap. XX" in page and "Jataka Chandrika, Vers" in page and "occupy" in page
+    assert "<script>x" not in page
+    pdf_file = _get(client, f"/de/reading/{reading_id}/pdf")
+    assert pdf_file.data.startswith(b"%PDF") and "jyotish.pdf" in pdf_file.headers["Content-Disposition"]
+    cabinet = _get(client, "/de/cabinet").get_data(as_text=True)
+    assert f"{i18n.t('de', 'service_jyotish')} · 12.03.1985" in cabinet
+    assert _get(client, f"/en/reading/{reading_id}").status_code == 200
+
+    other = _client(jyotish_site)
+    token = store.create_login_token("kunde@example.org")
+    _post(other, f"/de/login/{token}", csrf=_csrf(other))
+    entry = _get(other, "/de/export").get_json()["readings"][0]
+    assert entry["service"] == "jyotish" and entry["birth"]["birth_date"] == "1985-03-12"
+
+
+def test_jyotish_incomplete_answer_counts_as_failure(jyotish_site):
+    client = _client(jyotish_site)
+    reading_id = _horoscope_id(_jyotish(client))
+    _buy(client, reading_id)
+    jyotish_site.paid = jyotish_site.broken = True
+    service._last_check.clear()
+    assert _get(client, f"/de/reading/{reading_id}/status").get_json()["status"] == "failed"
+    assert _get(client, f"/de/reading/{reading_id}").status_code == 200

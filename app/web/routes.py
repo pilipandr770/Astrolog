@@ -21,7 +21,7 @@ from flask import (
 
 from app.config import Config
 from app.services import tarot
-from app.web import horoscope, i18n, mail, service, store
+from app.web import horoscope, i18n, jyotish, mail, service, store
 
 logger = logging.getLogger(__name__)
 web = Blueprint("web", __name__)
@@ -161,30 +161,39 @@ def home(lang):
 
 # --- Horoskop -----------------------------------------------------------------
 
-def _editable(reading_id: str) -> dict | None:
+def _editable(reading_id: str, kind: str) -> dict | None:
     """Das eigene, noch nicht bezahlte Horoskop — seine Angaben darf man ändern."""
     reading = store.get_reading(reading_id)
-    if _own(reading) and reading["service"] == horoscope.SERVICE and reading["status"] == "drawn":
+    if _own(reading) and reading["service"] == kind and reading["status"] == "drawn":
         return reading
     return None
 
 
-def _birth_form(reading_id: str, values, error: str = "", status: int = 200):
+def _birth_form(kind: str, reading_id: str, values, error: str = "", status: int = 200):
     return render_template(
-        "lalkitab.html", r=reading_id, values=values, error=error,
+        "birth.html", kind=kind, r=reading_id, values=values, error=error,
         frame=horoscope.drawing({}), today=date.today().isoformat(),
     ), status
 
 
-@web.route(f"/{LANG}/lalkitab", methods=["GET", "POST"])
-def lalkitab(lang):
+@web.route(f"/{LANG}/lalkitab", methods=["GET", "POST"], endpoint="lalkitab")
+def _lalkitab_page(lang):
+    return _birth_page(lang, horoscope.SERVICE)
+
+
+@web.route(f"/{LANG}/jyotish", methods=["GET", "POST"], endpoint="jyotish")
+def _jyotish_page(lang):
+    return _birth_page(lang, horoscope.JYOTISH)
+
+
+def _birth_page(lang: str, kind: str):
     if request.method == "GET":
-        existing = _editable(request.args.get("r", ""))
+        existing = _editable(request.args.get("r", ""), kind)
         if not existing:
-            return _birth_form("", {})
+            return _birth_form(kind, "", {})
         data = horoscope.data_of(existing)
         unknown = data["birth_time"] == "unbekannt"
-        return _birth_form(existing["id"], {
+        return _birth_form(kind, existing["id"], {
             "birth_date": data["birth_date"], "birth_time": "" if unknown else data["birth_time"],
             "time_unknown": unknown, "birth_place": data["typed_place"],
         })
@@ -192,23 +201,28 @@ def lalkitab(lang):
     reading_id = request.form.get("r", "")
 
     def again(key: str, status: int):
-        return _birth_form(reading_id, request.form, key, status)
+        return _birth_form(kind, reading_id, request.form, key, status)
 
     if not _csrf_ok():
         return again("error_session", 400)
     try:
-        fields = horoscope.check_input(request.form)
+        fields = horoscope.check_input(request.form, time_required=kind == horoscope.JYOTISH)
         # Jede Eingabe löst eine Ortssuche bei Nominatim aus
         if not (store.hit(f"birth:{_visitor()}", 20) and store.hit("birth:all", 500)):
             return again("error_limit", 429)
         data = json.dumps(horoscope.prepare(fields), ensure_ascii=False)
+        if kind == horoscope.JYOTISH:
+            jyotish.analyze({"data": data})
     except horoscope.InputError as error:
         return again(error.args[0], 422)
+    except ValueError:
+        # Geburt so lange her, dass der 120-Jahres-Zyklus vorbei ist
+        return again("error_birth_date", 422)
 
-    if _editable(reading_id):
+    if _editable(reading_id, kind):
         store.update_reading(reading_id, data=data, lang=lang, teaser=None)
     else:
-        reading_id = store.create_horoscope(lang, horoscope.SERVICE, data)
+        reading_id = store.create_horoscope(lang, kind, data)
     _remember(reading_id)
     return redirect(url_for("web.reading", lang=lang, reading_id=reading_id), code=303)
 
@@ -281,6 +295,14 @@ def reading(lang, reading_id):
         store.update_reading(reading_id, lang=lang, teaser=None)
         item = store.get_reading(reading_id)
     result = json.loads(item["interpretation"]) if item["interpretation"] else None
+    if item["service"] == horoscope.JYOTISH:
+        book = jyotish.present(result or jyotish.analyze(item), lang)
+        return render_template(
+            "jyotish.html", reading=item, view=horoscope.view(item, lang), book=book, ready=bool(result),
+            timeline=jyotish.timeline(item, (result or {}).get("today") or date.today().isoformat()),
+            price=_price(lang, item["service"]), sales_open=service.sales_open(),
+            error=request.args.get("error", ""),
+        )
     if item["service"] == horoscope.SERVICE:
         title, report = horoscope.report_parts(result["markdown"]) if result else ("", None)
         return render_template(
@@ -357,7 +379,7 @@ def pdf(lang, reading_id):
     path = service.pdf_path(item["id"])
     if item["status"] != "ready" or not os.path.exists(path):
         abort(404)
-    name = "horoscope.pdf" if item["service"] == horoscope.SERVICE else "tarot.pdf"
+    name = {horoscope.SERVICE: "horoscope.pdf", horoscope.JYOTISH: "jyotish.pdf"}.get(item["service"], "tarot.pdf")
     return send_file(path, mimetype="application/pdf", as_attachment=True, download_name=name)
 
 
@@ -370,9 +392,9 @@ def _cabinet(lang: str, **extra):
     readings = store.readings_of(user["id"] if user else None, session.get("readings", []))
     for item in readings:
         item["title"] = item["question"]
-        if item["service"] == horoscope.SERVICE:
+        if item["service"] in horoscope.SERVICES:
             day = horoscope.birth_day(horoscope.data_of(item))
-            item["title"] = f"{i18n.t(lang, 'service_lalkitab')} · {day}"
+            item["title"] = f"{i18n.t(lang, 'service_' + item['service'])} · {day}"
     return render_template(
         "cabinet.html", user=user,
         readings=readings,
@@ -436,7 +458,7 @@ def _exported(r: dict) -> dict:
         "interpretation": json.loads(r["interpretation"]) if r["interpretation"] else None,
         "price_cents": r["price_cents"], "consent_at": r["consent_at"],
     }
-    if r["service"] == horoscope.SERVICE:
+    if r["service"] in horoscope.SERVICES:
         data = horoscope.data_of(r)
         entry["birth"] = {key: data[key] for key in ("birth_date", "birth_time", "birth_place")}
     else:

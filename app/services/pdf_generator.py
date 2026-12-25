@@ -159,6 +159,30 @@ def generate_jyotish_report_pdf(
     )
 
 
+def generate_jyotish_book_pdf(
+    output_path: str, birth_data: dict, houses: dict, book: dict, labels: dict, timeline: str,
+):
+    """
+    Jyotish-Bericht der Website: book aus app.web.jyotish.present() — Zitate aus
+    den Büchern, dazu Übersetzung und Erklärung des Modells; labels sind die
+    festen Texte der Sprache.
+    """
+    return _render(
+        "jyotish_book_report.html",
+        output_path,
+        method_label="Jyotish · Vimshottari Dasha",
+        title=book["title"],
+        birth_data=birth_data,
+        chart_svg=Markup(chart_svg.north_indian_chart_svg(
+            houses, line_color="#c9a24a", text_color="#f4ecdc", sign_color="#c9a24a",
+            lagna_fill="rgba(201,162,74,0.10)",
+        )),
+        book=book,
+        labels=labels,
+        timeline=Markup(timeline),
+    )
+
+
 def generate_tarot_report_pdf(output_path: str, question: str, spread: list, reading: dict, about: str):
     """
     spread — aus app.services.tarot.spread() (Karte, Buchzitat, Bild);

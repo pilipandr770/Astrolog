@@ -336,7 +336,7 @@ lagnas:
   Cancer:
     good: {planets: [Mars], passage: s50, quote: "Kuja is alone capable of giving Raja yoga"}
     evil: {planets: [Venus, Saturn, Mercury, Jupiter], passage: s50, quote: "Sukra, Sani, and Buda are evil for persons born in Kataka (Cancer); Guru and Kuja are also evil"}
-    dispute: {passage: s50_note, quote: "I could not agree with the author if I am asked to read Kuja as also being an evil planet"}
+    dispute: {planet: Mars, passage: s50_note, quote: "I could not agree with the author if I am asked to read Kuja as also being an evil planet"}
     raja_yoga:
       - {planets: [Mars], passage: s50, quote: "Kuja is alone capable of giving Raja yoga"}
       - {planets: [Jupiter, Mars], passage: s50, quote: "The combination of Guru and Kuja gives to the Native Rajayoga"}
@@ -349,7 +349,7 @@ lagnas:
   Virgo:
     good: {planets: [Venus], passage: s56, quote: "Sukra alone gives good"}
     evil: {planets: [Moon, Jupiter, Mars], passage: s56, quote: "Sukra, Chundra, Guru and Kuja are evil to the person born in Kanya (Virgo)"}
-    dispute: {passage: s56_note, quote: "How can Sukra be called evil and again in the same breath be called good"}
+    dispute: {planet: Venus, passage: s56_note, quote: "How can Sukra be called evil and again in the same breath be called good"}
     raja_yoga:
       - {planets: [Mercury, Venus], passage: s56, quote: "Buda and Sukra when in conjunction produce Rajayoga"}
   Libra:

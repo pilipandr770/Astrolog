@@ -13,7 +13,7 @@ import time
 
 from app.config import Config
 from app.services import tarot
-from app.web import horoscope, i18n, mail, store
+from app.web import horoscope, i18n, jyotish, mail, store
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +23,9 @@ MAX_ATTEMPTS = 3
 STALE_GENERATION_SECONDS = 15 * 60
 CHECKOUT_LIFETIME_SECONDS = 26 * 3600     # Stripe-Checkout verfällt nach 24 h
 UNPAID_KEPT_SECONDS = 7 * 24 * 3600
+PRODUCT_NAMES = {
+    "tarot": "product_name", horoscope.SERVICE: "horoscope_product_name", horoscope.JYOTISH: "jyotish_product_name",
+}
 _last_check: dict[str, float] = {}
 
 
@@ -41,7 +44,7 @@ def sales_open() -> bool:
 
 
 def price_eur(service: str) -> str:
-    return Config.REPORT_PRICE_EUR if service == horoscope.SERVICE else Config.TAROT_PRICE_EUR
+    return Config.REPORT_PRICE_EUR if service in horoscope.SERVICES else Config.TAROT_PRICE_EUR
 
 
 def price_cents(service: str = "tarot") -> int:
@@ -73,6 +76,8 @@ def teaser(reading: dict) -> str:
         return reading["teaser"]
     if reading["service"] == horoscope.SERVICE:
         text = horoscope.teaser(reading, LANGUAGE_NAMES[reading["lang"]])
+    elif reading["service"] == horoscope.JYOTISH:
+        text = jyotish.teaser(reading, LANGUAGE_NAMES[reading["lang"]])
     else:
         first = _spread_for_model(reading)[0]
         text = claude_service.generate_tarot_teaser(_language(reading), reading["question"], first)
@@ -97,7 +102,7 @@ def start_checkout(reading: dict, email: str) -> str:
         success_url=page,
         cancel_url=page,
         price_eur=price_eur(reading["service"]),
-        product_name=i18n.t(lang, "horoscope_product_name" if reading["service"] == horoscope.SERVICE else "product_name"),
+        product_name=i18n.t(lang, PRODUCT_NAMES[reading["service"]]),
     )
     store.update_reading(
         reading["id"], status="awaiting_payment", stripe_session_id=session["id"],
@@ -148,6 +153,8 @@ def generate(reading_id: str) -> bool:
         os.makedirs(reports_dir(), exist_ok=True)
         if reading["service"] == horoscope.SERVICE:
             result = horoscope.make_report(reading, LANGUAGE_NAMES[reading["lang"]], pdf_path(reading_id))
+        elif reading["service"] == horoscope.JYOTISH:
+            result = jyotish.make_report(reading, LANGUAGE_NAMES[reading["lang"]], pdf_path(reading_id))
         else:
             result = _make_tarot_report(reading, pdf_path(reading_id))
     except Exception:

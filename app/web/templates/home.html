@@ -54,7 +54,7 @@
     <li>
       <h3>{{ t('service_jyotish') }}</h3>
       <p>{{ t('service_jyotish_text') }}</p>
-      {% if bot_url %}<a href="{{ bot_url }}" rel="noopener">{{ t('status_bot') }}</a>{% else %}<span class="muted">{{ t('status_bot') }}</span>{% endif %}
+      <a class="button small" href="{{ url_for('web.jyotish', lang=lang) }}">{{ t('status_here') }}</a>
     </li>
     <li>
       <h3>{{ t('service_numerology') }}</h3>

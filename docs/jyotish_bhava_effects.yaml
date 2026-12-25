@@ -15,6 +15,8 @@
 #     topics   — о чём в цитатах сказано такое, что сервис по своим правилам
 #                может не захотеть показывать: illness, disability, children,
 #                sexuality. Сами цитаты здесь не смягчены и не урезаны.
+#     omit     — куски цитат (и оговорок, и примечания) о болезнях и детях:
+#                сервис показывает на их месте […] и не переводит их.
 #   general   — общие правила книги о силе результата (стихи 10 и 11).
 #
 # Не взято: примечание (b) к стиху 10 — в нём речь об опасности для жизни.
@@ -237,10 +239,18 @@ planets:
           Libra: "if Libra be the rising sign and the sun occupy it, the person will be blind and poor"
           Cancer: "if Cancer be the rising sign and the Sun occupy it, he will have a mote in his eye"
         topics: [disability, illness]
+        omit:
+          - "without sight and"
+          - "and afflicted with diseases of the eye"
+          - "if Leo be the rising sign and the Sun occupy it, he will be blind at night"
+          - "blind and"
+          - "if Cancer be the rising sign and the Sun occupy it, he will have a mote in his eye"
       2:
         passage: v1
         quote: "If the Sun occupy the 2nd house from the ascendant, the person will be greatly rich, will have his wealth carried away by the king and will suffer from diseases in the face"
         topics: [illness]
+        omit:
+          - "and will suffer from diseases in the face"
       3:
         passage: v2
         quote: "the Sun occupy the 3rd house from the ascendant, the person will be intelligent and powerful"
@@ -251,6 +261,8 @@ planets:
         passage: v2
         quote: "if he occupy the 5th house, he will have no sons and will be poor"
         topics: [children]
+        omit:
+          - "have no sons and will"
       6:
         passage: v2
         quote: "if he occupy the 6th house, the person will be powerful and be subjugated by his enemy"
@@ -258,6 +270,8 @@ planets:
           passage: v2_note
           quote: "According to another reading, if the Sun occupy the 6th house from the ascendant the person's enemies, will meet with ruin According to Satyachariar such a person will be free from enemies, diseases and grief"
         topics: [illness]
+        omit:
+          - ", diseases"
       7:
         passage: v3
         quote: "the Sun occupy the 7th house from the ascendant, the person will suffer digrace at the hands of women"
@@ -265,6 +279,8 @@ planets:
         passage: v3
         quote: "if he occupy the 8th house, the person will have very few sons and will become blind"
         topics: [children, disability]
+        omit:
+          - "if he occupy the 8th house, the person will have very few sons and will become blind"
       9:
         passage: v3
         quote: "if he occupy the 9th house, the person will have sons wealth and comfort"
@@ -272,6 +288,10 @@ planets:
           passage: v3_note
           quote: "According to another reading a person born with the Sun in the 9th house will have neither sons nor wealth. Accordingly Satyachariar says that such a person will do wicked deeds, will be afflicted with diseases and will attain an humble position in life"
         topics: [children, illness]
+        omit:
+          - "sons "
+          - "According to another reading a person born with the Sun in the 9th house will have neither sons nor wealth."
+          - "will be afflicted with diseases and"
       10:
         passage: v3
         quote: "if he occupy the 10th house, the person will live in comfort and will be powerful"
@@ -291,6 +311,9 @@ planets:
           Aries: "if the rising sign occupied by the Moon be Cancer, Aries or Taurus the person will be rich, will have many sons and will be wealthy respectively"
           Taurus: "if the rising sign occupied by the Moon be Cancer, Aries or Taurus the person will be rich, will have many sons and will be wealthy respectively"
         topics: [disability, children]
+        omit:
+          - "will become dumb or mad or an idiot or blind or deaf;"
+          - ", will have many sons"
       2:
         passage: v4
         quote: "If the Moon occuppy the 2nd house from the ascendant, the person will be a man of a large family"
@@ -310,10 +333,14 @@ planets:
           passage: v4_note
           quote: "if she occupy the 5th house, the person will possess intelligence, sons and the like"
         topics: [children]
+        omit:
+          - ", sons"
       6:
         passage: v4
         quote: "If she occupy the 6th house, the person from will be of soft body, will have a dull appetite will be sparing in sexual union, will be cruel and will be slow at work"
         topics: [sexuality]
+        omit:
+          - "will have a dull appetite"
       7:
         passage: v5
         quote: "the Moon occupy the 7th house from the ascendant, the person will be jealous of the prosperity of other men and will be lustful"
@@ -322,10 +349,14 @@ planets:
         passage: v5
         quote: "If she occupy the 8th house, the person will be fiickleminded and will be afflicted with diseases"
         topics: [illness]
+        omit:
+          - "and will be afflicted with diseases"
       9:
         passage: v5
         quote: "If she occupy the 9th house the person will be liked by all and will have sons, kinsmen and wealth"
         topics: [children]
+        omit:
+          - "sons,"
       10:
         passage: v5
         quote: "If she occupy the 10th house, he will be successful in all places, will be virtuous, wealthy, intelligent and valorous"
@@ -336,12 +367,16 @@ planets:
         passage: v5
         quote: "if she occupy the 12th house from the ascendant, the person will be wicked and of defective limbs"
         topics: [disability]
+        omit:
+          - "and of defective limbs"
   Mars:
     houses:
       1:
         passage: v6_mars
         quote: "Mars occupy the ascendant, such person will possess a wounded body"
         topics: [illness]
+        omit:
+          - "Mars occupy the ascendant, such person will possess a wounded body"
       2:
         passage: v6_mars
         quote: "if he occupy the 2nd house, the person will eat low meals"
@@ -448,6 +483,10 @@ planets:
           Aquarius: *saturn_exalted
           Pisces: *saturn_exalted
         topics: [illness, sexuality]
+        omit:
+          - "diseases and "
+          - "will suffer much from diseases while young,"
+          - "and will be of indinstinct speech"
       2: &saturn_as_sun
         passage: v9
         quote: "if Saturn occupy any of the other houses (from the 2nd to the 12th) the effects will be the same as those of the Sun in the same places"

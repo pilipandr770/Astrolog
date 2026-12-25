@@ -1,7 +1,7 @@
 """
-Horoskop nach dem System Lal Kitab auf der Website: Eingabe prüfen, Karte
-rechnen, Kostprobe, Bericht mit PDF. Rechnung, Text und PDF sind dieselben
-wie im Bot.
+Horoskope auf der Website: Eingabe prüfen und Karte rechnen (für Lal Kitab und
+Jyotish), dazu Kostprobe und Bericht für Lal Kitab — Rechnung, Text und PDF
+sind dort dieselben wie im Bot. Jyotish: app/web/jyotish.py.
 
 Die Astrologie-Module werden erst beim Aufruf importiert: Swiss Ephemeris und
 WeasyPrint braucht der Seitenaufbau nicht.
@@ -22,6 +22,8 @@ from app.web import i18n
 logger = logging.getLogger(__name__)
 
 SERVICE = "lalkitab"
+JYOTISH = "jyotish"
+SERVICES = (SERVICE, JYOTISH)
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 TITLE_RE = re.compile(r"^\s*#\s+(.+?)\s*#*\s*$", re.MULTILINE)
 EARLIEST_BIRTH = date(1900, 1, 1)
@@ -34,7 +36,7 @@ class InputError(ValueError):
     """Eingabe ungültig; args[0] ist der Schlüssel des Textes für den Kunden."""
 
 
-def check_input(form) -> dict:
+def check_input(form, time_required: bool = False) -> dict:
     """Prüft, was ohne Ortssuche prüfbar ist."""
     try:
         birth = date.fromisoformat(form.get("birth_date", "").strip())
@@ -43,6 +45,9 @@ def check_input(form) -> dict:
     if not EARLIEST_BIRTH <= birth <= date.today():
         raise InputError("error_birth_date")
     if form.get("time_unknown"):
+        # Ohne Uhrzeit ist der Aszendent geraten — darauf stützt sich Jyotish ganz
+        if time_required:
+            raise InputError("error_time_needed")
         birth_time = "unbekannt"
     else:
         birth_time = form.get("birth_time", "").strip()

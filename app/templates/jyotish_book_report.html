@@ -1,0 +1,59 @@
+{% extends "report_base.html" %}
+
+{% block extra_css %}
+    figure.timeline { margin: 10pt 0; page-break-inside: avoid; }
+    figure.timeline svg { width: 100%; }
+    /* Blocksatz reißt bei kurzen Zitaten große Lücken */
+    .interpretation p { text-align: left; }
+    .about { background: #f3e9d2; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 7pt 12pt; font-size: 10pt; }
+    .about p { margin: 0 0 3pt 0; }
+    .facts { color: #8a7a5c; font-size: 10pt; margin: 0 0 4pt 0; }
+    .quote { color: #6f6458; border-left: 2pt solid #c9a24a; padding-left: 8pt; margin: 0 0 6pt 0; }
+    .quote p { margin: 0; }
+    .quote .ref { font-size: 8.5pt; color: #a8905e; }
+    .label { font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #a8905e; margin: 6pt 0 0 0; page-break-after: avoid; }
+    table.periods tr.current td { background: #efe0b8; }
+{% endblock %}
+
+{% block body %}
+    <div class="interpretation">
+        <div class="about">
+            <p>{{ labels.jyotish_about }}</p>
+            <p>{{ book.names }}</p>
+        </div>
+
+        {% for section in book.sections %}
+        {% if section.id == 'Sun' %}
+        <figure class="timeline">{{ timeline }}</figure>
+        <p class="label">{{ labels.antar_title }}</p>
+        <table class="periods">
+            <tr><th>{{ labels.col_planet }}</th><th>{{ labels.col_from }}</th><th>{{ labels.col_to }}</th><th>{{ labels.col_mark }}</th></tr>
+            {% for part in book.antardashas %}
+            <tr{% if part.current %} class="current"{% endif %}><td>{{ part.planet }}</td><td>{{ part.start }}</td><td>{{ part.end }}</td><td>{{ part.mark }}</td></tr>
+            {% endfor %}
+        </table>
+        <p class="facts">{{ book.next_maha }}</p>
+        <h2>{{ labels.houses_heading }}</h2>
+        <p class="facts">{{ labels.nodes_note }}</p>
+        {% endif %}
+
+        {% if section.kind == 'house' %}<h3>{{ section.heading }}</h3>{% else %}<h2>{{ section.heading }}</h2>{% endif %}
+        {% for line in section.facts %}<p class="facts">{{ line }}</p>{% endfor %}
+        {% for quote in section.quotes %}
+        <div class="quote"><p lang="en">{{ quote.text }}</p><p class="ref">{{ quote.ref }}</p></div>
+        {% endfor %}
+        {% if section.note %}<p class="facts">{{ section.note }}</p>{% endif %}
+        {% if section.translation %}
+        <p class="label">{{ labels.translation_title }}</p>
+        <p style="white-space: pre-line">{{ section.translation }}</p>
+        <p class="label">{{ labels.meaning_title }}</p>
+        <p>{{ section.for_you }}</p>
+        {% endif %}
+        {% endfor %}
+
+        <h2>{{ labels.summary_title }}</h2>
+        {% for paragraph in book.summary %}<p>{{ paragraph }}</p>{% endfor %}
+        <ul>{% for point in book.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+        <p class="facts">{{ book.as_of }}</p>
+    </div>
+{% endblock %}

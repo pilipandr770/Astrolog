@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{{ t('jyotish_title') }}{% endblock %}
+
+{% macro quotes(section) %}
+  {% for quote in section.quotes %}
+  <figure class="quote">
+    <blockquote lang="en">{{ quote.text }}</blockquote>
+    <figcaption><a href="{{ quote.url }}" rel="noopener" target="_blank">{{ quote.ref }}</a></figcaption>
+  </figure>
+  {% endfor %}
+{% endmacro %}
+
+{% macro periods() %}
+  <div class="timeline" role="img" aria-label="{{ t('timeline_alt') }}">{{ timeline }}</div>
+{% endmacro %}
+
+{% block main %}
+<section class="cloth table-page">
+  <h1>{{ book.title or t('jyotish_chart_title') }}</h1>
+  <p class="lead">{{ view.date }}, {{ view.time }}, {{ view.place }}</p>
+  {% if reading.status == 'drawn' %}
+  <p class="book"><a href="{{ url_for('web.jyotish', lang=lang, r=reading.id) }}">{{ t('change_data') }}</a></p>
+  {% endif %}
+
+  <div class="scene" data-tilt>
+    <div class="kundli" role="img" aria-label="{{ t('chart_alt') }}">{{ view.drawing }}</div>
+  </div>
+</section>
+
+{% if ready %}
+  <section class="paper report">
+    <p><a class="button" href="{{ url_for('web.pdf', lang=lang, reading_id=reading.id) }}">{{ t('btn_pdf') }}</a></p>
+    <p class="muted">{{ t('jyotish_about') }}</p>
+    <p class="muted">{{ book.names }}</p>
+
+    {% for section in book.sections %}
+      {% if section.id == 'Sun' %}
+        {{ periods() }}
+        <h3>{{ t('antar_title') }}</h3>
+        <table class="antar">
+          <thead><tr><th>{{ t('col_planet') }}</th><th>{{ t('col_from') }}</th><th>{{ t('col_to') }}</th><th>{{ t('col_mark') }}</th></tr></thead>
+          <tbody>
+            {% for part in book.antardashas %}
+            <tr{% if part.current %} class="current" aria-current="true"{% endif %}><td>{{ part.planet }}</td><td>{{ part.start }}</td><td>{{ part.end }}</td><td>{{ part.mark }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="muted">{{ book.next_maha }}</p>
+        <h2>{{ t('houses_heading') }}</h2>
+        <p class="muted">{{ t('nodes_note') }}</p>
+      {% endif %}
+
+      {% if section.kind == 'house' %}<h3>{{ section.heading }}</h3>{% else %}<h2>{{ section.heading }}</h2>{% endif %}
+      {% for line in section.facts %}<p>{{ line }}</p>{% endfor %}
+      {{ quotes(section) }}
+      {% if section.note %}<p class="muted">{{ section.note }}</p>{% endif %}
+      {% if section.translation %}
+        <h4>{{ t('translation_title') }}</h4>
+        <p class="lines">{{ section.translation }}</p>
+        <h4>{{ t('meaning_title') }}</h4>
+        <p>{{ section.for_you }}</p>
+      {% endif %}
+    {% endfor %}
+
+    <h2>{{ t('summary_title') }}</h2>
+    {% for paragraph in book.summary %}<p>{{ paragraph }}</p>{% endfor %}
+    <ul>{% for point in book.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+    <p class="muted">{{ book.as_of }}</p>
+  </section>
+
+{% else %}
+  <section class="paper report">
+    <h2>{{ t('current_period_title') }}</h2>
+    {% for section in book.sections if section.kind == 'period' %}
+      {% for line in section.facts %}<p>{{ line }}</p>{% endfor %}
+    {% endfor %}
+    {{ periods() }}
+  </section>
+
+  <section class="paper report">
+    <h2>{{ t('positions_title') }}</h2>
+    <table class="positions">
+      <thead><tr><th><span class="sr">{{ t('col_symbol') }}</span></th><th>{{ t('col_planet') }}</th><th>{{ t('col_sign') }}</th><th>{{ t('col_degree') }}</th><th>{{ t('col_house') }}</th></tr></thead>
+      <tbody>
+        {% for row in view.rows %}
+        <tr><td class="glyph" aria-hidden="true">{{ row.glyph }}</td><td>{{ row.planet }}</td><td>{{ row.sign }}</td><td>{{ row.degree }}°</td><td>{{ row.house }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if reading.status in ('paid', 'generating', 'failed') %}
+  <section class="paper" data-status-url="{{ url_for('web.status', lang=lang, reading_id=reading.id) }}" data-status="{{ reading.status }}">
+    <h2>{{ t('generating_title') }}</h2>
+    <p role="status">{{ t('failed_text') if reading.status == 'failed' else t('jyotish_generating_text') }}</p>
+  </section>
+  {% else %}
+  {% set rising = book.sections[0] %}
+  <section class="paper report">
+    <h2>{{ rising.heading }}</h2>
+    {% for line in rising.facts %}<p>{{ line }}</p>{% endfor %}
+    {{ quotes(rising) }}
+    <p class="muted">{{ book.names }}</p>
+    {% if reading.teaser %}
+      <p class="teaser">{{ reading.teaser }}</p>
+    {% else %}
+      <p class="teaser" role="status" data-teaser-url="{{ url_for('web.teaser', lang=lang, reading_id=reading.id) }}"
+         data-csrf="{{ csrf_token() }}" data-failed="{{ t('jyotish_teaser_unavailable') }}">{{ t('jyotish_teaser_loading') }}</p>
+    {% endif %}
+  </section>
+
+  {% set buy_text = 'jyotish_buy_text' %}
+  {% include "_buy.html" %}
+  {% endif %}
+{% endif %}
+{% endblock %}

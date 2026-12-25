@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}{{ t('horoscope_title') }}{% endblock %}
+{% block title %}{{ t('jyotish_title' if kind == 'jyotish' else 'horoscope_title') }}{% endblock %}
 
 {% block main %}
 <section class="cloth table-page">
-  <h1>{{ t('horoscope_title') }}</h1>
-  <p class="lead">{{ t('horoscope_lead') }}</p>
+  <h1>{{ t('jyotish_title' if kind == 'jyotish' else 'horoscope_title') }}</h1>
+  <p class="lead">{{ t('jyotish_lead' if kind == 'jyotish' else 'horoscope_lead') }}</p>
 
   <div class="scene" data-tilt>
     <div class="kundli empty" aria-hidden="true">{{ frame }}</div>
   </div>
 
-  <form class="ask" method="post" action="{{ url_for('web.lalkitab', lang=lang) }}">
+  <form class="ask" method="post" action="{{ url_for('web.' ~ kind, lang=lang) }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="r" value="{{ r }}">
     {% if error %}<p class="message" role="alert">{{ t(error) }}</p>{% endif %}
@@ -19,8 +19,12 @@
     <input id="birth_date" name="birth_date" type="date" required min="1900-01-01" max="{{ today }}" autocomplete="bday" value="{{ values.get('birth_date', '') }}">
 
     <label for="birth_time">{{ t('birth_time_label') }}</label>
-    <input id="birth_time" name="birth_time" type="time" value="{{ values.get('birth_time', '') }}">
+    <input id="birth_time" name="birth_time" type="time"{% if kind == 'jyotish' %} required{% endif %} value="{{ values.get('birth_time', '') }}">
+    {% if kind == 'jyotish' %}
+    <p class="hint">{{ t('error_time_needed') }}</p>
+    {% else %}
     <label class="check"><input type="checkbox" name="time_unknown" value="1"{% if values.get('time_unknown') %} checked{% endif %}> <span>{{ t('time_unknown_label') }}</span></label>
+    {% endif %}
 
     <label for="birth_place">{{ t('birth_place_label') }}</label>
     <input id="birth_place" name="birth_place" required minlength="2" maxlength="200" placeholder="{{ t('birth_place_placeholder') }}" value="{{ values.get('birth_place', '') }}">
