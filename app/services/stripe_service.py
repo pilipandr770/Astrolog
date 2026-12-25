@@ -23,13 +23,19 @@ from app.config import Config
 stripe.api_key = Config.STRIPE_SECRET_KEY
 
 
-def price_cents() -> int:
+def price_cents(price_eur: str | None = None) -> int:
     """REPORT_PRICE_EUR ("9.99" oder "9,99") in Cent — EINE Quelle für den
     angezeigten und den berechneten Preis."""
-    return round(float(Config.REPORT_PRICE_EUR.replace(",", ".")) * 100)
+    return round(float((price_eur or Config.REPORT_PRICE_EUR).replace(",", ".")) * 100)
 
 
-def create_checkout_session(phone: str, success_url: str, cancel_url: str) -> dict:
+DEFAULT_PRODUCT_NAME = "Persönliche Horoskop-Auswertung (PDF + Monatskalender)"
+
+
+def create_checkout_session(
+    phone: str, success_url: str, cancel_url: str,
+    price_eur: str | None = None, product_name: str = DEFAULT_PRODUCT_NAME,
+) -> dict:
     # Preis direkt aus REPORT_PRICE_EUR (price_data) statt einer festen Stripe-
     # Price-ID: so stimmen Anzeige im Chat und Betrag in Stripe immer überein.
     # Promotion-Codes (z.B. für Felix) legt der Betreiber im Stripe-Dashboard an.
@@ -38,8 +44,8 @@ def create_checkout_session(phone: str, success_url: str, cancel_url: str) -> di
         line_items=[{
             "price_data": {
                 "currency": "eur",
-                "unit_amount": price_cents(),
-                "product_data": {"name": "Persönliche Horoskop-Auswertung (PDF + Monatskalender)"},
+                "unit_amount": price_cents(price_eur),
+                "product_data": {"name": product_name},
             },
             "quantity": 1,
         }],

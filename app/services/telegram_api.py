@@ -7,6 +7,7 @@ KEINE Verknüpfung mit WhatsApp-Telefonnummern; Telegram-Kunden bekommen
 einen eigenen, unabhängigen conversation_state-Datensatz.
 """
 import logging
+import os
 
 import requests
 from app import webhook_auth
@@ -46,6 +47,36 @@ def send_document(chat_id: str, file_path: str, filename: str, caption: str = ""
     return response.json()
 
 
+def send_buttons(chat_id: str, text: str, buttons: list[tuple[str, str]]) -> dict:
+    """buttons: (Beschriftung, callback_data) — je ein Knopf pro Zeile."""
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "reply_markup": {"inline_keyboard": [[{"text": label, "callback_data": data}] for label, data in buttons]},
+    }
+    response = requests.post(f"{BASE_URL}/sendMessage", json=payload, timeout=20)
+    response.raise_for_status()
+    return response.json()
+
+
+def send_photo(chat_id: str, file_path: str, caption: str = "") -> dict:
+    with open(file_path, "rb") as f:
+        response = requests.post(
+            f"{BASE_URL}/sendPhoto",
+            data={"chat_id": chat_id, "caption": caption[:1024]},
+            files={"photo": (os.path.basename(file_path), f, "image/jpeg")},
+            timeout=60,
+        )
+    response.raise_for_status()
+    return response.json()
+
+
+def answer_callback(callback_id: str) -> None:
+    """Beendet das Lade-Symbol auf dem gedrückten Knopf."""
+    response = requests.post(f"{BASE_URL}/answerCallbackQuery", json={"callback_query_id": callback_id}, timeout=10)
+    response.raise_for_status()
+
+
 def get_file_download_url(file_id: str) -> str:
     """
     Telegram-Mediendateien sind (anders als WhatsApp/Evolution) NICHT Ende-
@@ -68,6 +99,14 @@ def extract_incoming_message(update: dict) -> dict | None:
     WhatsApp-Telefonnummer überschneiden kann.
     """
     try:
+        callback = update.get("callback_query")
+        if callback:
+            return {
+                "phone": f"tg:{callback['message']['chat']['id']}", "type": "button",
+                "content": callback.get("data") or "", "callback_id": callback["id"],
+                "message_id": f"cb{callback['id']}", "timestamp": None,
+            }
+
         message = update.get("message") or update.get("edited_message")
         if not message:
             return None

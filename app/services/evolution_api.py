@@ -6,6 +6,7 @@ payload могли отличаться между версиями Evolution AP
 """
 import base64
 import logging
+import os
 
 import requests
 from app import webhook_auth
@@ -89,6 +90,18 @@ def send_document(phone: str, file_path: str, filename: str, caption: str = "") 
         "caption": caption,
     }
     response = requests.post(url, json=payload, headers=HEADERS, timeout=60)
+    response.raise_for_status()
+    return response.json()
+
+
+def send_image(phone: str, file_path: str, caption: str = "") -> dict:
+    with open(file_path, "rb") as f:
+        file_b64 = base64.b64encode(f.read()).decode("utf-8")
+    payload = {
+        "number": phone, "mediatype": "image", "mimetype": "image/jpeg", "media": file_b64,
+        "fileName": os.path.basename(file_path), "caption": caption,
+    }
+    response = requests.post(f"{BASE_URL}/message/sendMedia/{INSTANCE}", json=payload, headers=HEADERS, timeout=60)
     response.raise_for_status()
     return response.json()
 

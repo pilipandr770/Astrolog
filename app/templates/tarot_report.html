@@ -1,0 +1,63 @@
+{% extends "report_base.html" %}
+
+{% block extra_css %}
+    /* --- Keltisches Kreuz auf dem Deckblatt --- */
+    .cross { position: relative; width: 150mm; height: 160mm; margin: 9mm auto 0 auto; }
+    .cross img { position: absolute; width: 22mm; border-radius: 1.2mm; }
+    .cross img.turned { transform: rotate(180deg); }
+    .cross img.across { transform: rotate(90deg); }
+    .cross img.across.turned { transform: rotate(270deg); }
+
+    /* --- eine Karte --- */
+    .reading-card { margin-top: 16pt; page-break-inside: avoid; }
+    .reading-card table.layout { margin: 0; font-size: 11.5pt; }
+    .reading-card table.layout td { border: none; background: none; vertical-align: top; padding: 0; }
+    .reading-card td.picture { width: 40mm; }
+    .reading-card td.picture img { width: 34mm; border-radius: 1.5mm; }
+    .reading-card td.picture img.turned { transform: rotate(180deg); }
+    .reading-card h2 { margin: 0 0 6pt 0; font-size: 14.5pt; }
+    .label { font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #a8905e; margin: 7pt 0 1pt 0; }
+    .quote { color: #6f6458; border-left: 2pt solid #c9a24a; padding-left: 8pt; }
+    .source { margin-top: 18pt; font-size: 9.5pt; color: #6f6458; }
+{% endblock %}
+
+{% block cover_meta %}
+    <div class="birth">{{ question }}</div>
+{% endblock %}
+
+{% block cover_chart %}
+    {#- Plätze (links, oben) in mm: 1 Mitte, 2 quer darüber, 3 oben, 4 unten, 5 links, 6 rechts, 7-10 Säule -#}
+    {% set places = [(47, 60), (47, 60), (47, 6), (47, 114), (14, 60), (80, 60), (122, 120), (122, 80), (122, 40), (122, 0)] %}
+    <div class="cross">
+        {% for card in cards %}
+        <img src="file://{{ card.image }}" style="left: {{ places[loop.index0][0] }}mm; top: {{ places[loop.index0][1] }}mm;"
+             class="{% if loop.index == 2 %}across{% endif %} {% if card.reversed %}turned{% endif %}">
+        {% endfor %}
+    </div>
+{% endblock %}
+
+{% block body %}
+    <div class="interpretation">
+        {% for card in cards %}
+        <div class="reading-card">
+            <table class="layout"><tr>
+                <td class="picture"><img src="file://{{ card.image }}" {% if card.reversed %}class="turned"{% endif %}></td>
+                <td>
+                    <h2>{{ card.number }}. {{ card.text.position_name }}: {{ card.text.card_name }}{% if card.reversed %} ({{ labels.reversed }}){% endif %}</h2>
+                    <div class="label">{{ labels.from_book }}</div>
+                    <p class="quote" lang="en">{{ card.meaning }}</p>
+                    <div class="label">{{ labels.translation }}</div>
+                    <p>{{ card.text.translation }}</p>
+                    <div class="label">{{ labels.for_you }}</div>
+                    <p>{{ card.text.for_you }}</p>
+                </td>
+            </tr></table>
+        </div>
+        {% endfor %}
+
+        <h2>{{ labels.summary }}</h2>
+        {% for paragraph in summary %}<p>{{ paragraph }}</p>{% endfor %}
+
+        <p class="source">{{ source_line }} · Pamela Colman Smith, 1909</p>
+    </div>
+{% endblock %}

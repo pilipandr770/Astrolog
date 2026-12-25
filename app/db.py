@@ -54,6 +54,10 @@ CREATE TABLE IF NOT EXISTS conversations (
     last_processed_message_id TEXT,
     -- Wann der KI-Hinweis gezeigt wurde (einmal pro Kontakt, EU AI Act Art. 50).
     ai_notice_at TEXT,
+    -- Tarot: Frage, gemischter Stapel und die gezogenen 10 Karten (JSON)
+    tarot_question TEXT,
+    tarot_deck TEXT,
+    tarot_spread TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -101,5 +105,7 @@ def init_db():
     _ensure_column(conn, "conversations", "last_processed_message_ts", "INTEGER")
     _ensure_column(conn, "conversations", "last_processed_message_id", "TEXT")
     _ensure_column(conn, "conversations", "ai_notice_at", "TEXT")
+    for column in ("tarot_question", "tarot_deck", "tarot_spread"):
+        _ensure_column(conn, "conversations", column, "TEXT")
     conn.commit()
     conn.close()

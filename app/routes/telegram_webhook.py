@@ -28,6 +28,13 @@ def telegram_webhook():
     if message is None:
         return jsonify({"status": "ignored"}), 200
 
+    if message["type"] == "button":
+        try:
+            telegram_api.answer_callback(message["callback_id"])
+        except Exception as exc:
+            # Nur der Typ: die Fehlermeldung enthält die URL mit dem Bot-Token.
+            logger.warning("answerCallbackQuery fehlgeschlagen: %s", type(exc).__name__)
+
     dialog_manager.handle_message(message["phone"], message)
 
     return jsonify({"status": "ok"}), 200

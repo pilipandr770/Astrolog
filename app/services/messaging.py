@@ -44,6 +44,30 @@ def send_text(phone: str, text: str, localize: bool = True) -> list[dict]:
     return evolution_api.send_text(phone, text)
 
 
+def send_buttons(phone: str, text: str, buttons: list[tuple[str, str]]) -> None:
+    """
+    buttons: (Beschriftung, Kennung). Telegram zeigt echte Knöpfe. WhatsApp
+    hat über Evolution keine zuverlässigen Knöpfe — dort nummerierte Zeilen,
+    der Kunde antwortet mit der Zahl.
+    """
+    text = _localized(phone, text, True)
+    labels = [_localized(phone, label, True) for label, _ in buttons]
+    if is_telegram(phone):
+        telegram_api.send_buttons(
+            _telegram_chat_id(phone), text, [(label, data) for label, (_, data) in zip(labels, buttons)]
+        )
+        return
+    lines = "\n".join(f"{n}️⃣ {label}" for n, label in enumerate(labels, start=1))
+    evolution_api.send_text(phone, f"{text}\n\n{lines}")
+
+
+def send_image(phone: str, file_path: str, caption: str = "") -> dict:
+    """caption wird unverändert gesendet (enthält wörtliche Buchzitate)."""
+    if is_telegram(phone):
+        return telegram_api.send_photo(_telegram_chat_id(phone), file_path, caption)
+    return evolution_api.send_image(phone, file_path, caption)
+
+
 def send_document(phone: str, file_path: str, filename: str, caption: str = "") -> dict:
     caption = _localized(phone, caption, True)
     if is_telegram(phone):

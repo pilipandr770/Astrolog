@@ -200,15 +200,17 @@
             <div class="method">{{ method_label }}</div>
             <div class="ornament">✦ ✦ ✦</div>
             {% if title %}<h1>{{ title }}</h1>{% endif %}
+            {% block cover_meta %}
             <div class="birth">
                 {{ birth_data.get('date') }} · {{ birth_data.get('time') }} · {{ birth_data.get('place') }}
             </div>
-            {% if chart_svg %}<div class="chart">{{ chart_svg }}</div>{% endif %}
+            {% endblock %}
+            {% block cover_chart %}{% if chart_svg %}<div class="chart">{{ chart_svg }}</div>{% endif %}{% endblock %}
         </div>
         <div class="issued">{{ report_date }}</div>
     </section>
 
-    <div class="interpretation">{{ interpretation_html }}</div>
+    {% block body %}<div class="interpretation">{{ interpretation_html }}</div>{% endblock %}
 
     {% block appendix %}{% endblock %}
 

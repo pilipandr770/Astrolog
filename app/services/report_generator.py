@@ -15,6 +15,7 @@ _GENERATING — примитивная защита от параллельно�
 глобальной защиты нет, но поллер и так должен жить в единственном
 экземпляре (см. ENABLE_INPROCESS_PAYMENT_POLLER).
 """
+import json
 import logging
 import os
 import threading
@@ -29,6 +30,7 @@ from app.services import (
     messaging,
     natal_chart,
     pdf_generator,
+    tarot,
     transit_forecast,
 )
 
@@ -130,6 +132,8 @@ def _generate_and_send(phone: str) -> bool:
         logger.info("Kein Bericht für %s: Zustand ist '%s', nicht 'paid'.", phone, state.get("state"))
         return False
 
+    if state.get("astro_method") == tarot.METHOD:
+        return _generate_and_send_tarot(phone, state)
     if state.get("astro_method") == "jyotish":
         return _generate_and_send_jyotish(phone, state)
     return _generate_and_send_lal_kitab(phone, state)
@@ -310,4 +314,50 @@ def _generate_and_send_jyotish(phone: str, state: dict) -> bool:
         report_calendar_end_date=calendar_end_date.isoformat() if calendar_end_date else None,
     )
     logger.info("Jyotish-Bericht erfolgreich an %s gesendet.", phone)
+    return True
+
+
+def _tarot_text(question: str, spread: list, reading: dict) -> str:
+    """Die Legung als Text — Grundlage für Rückfragen (dritte Rolle)."""
+    parts = [f"# {reading['title']}", f"Frage: {question}"]
+    for card, text in zip(spread, reading["cards"]):
+        turned = " (umgekehrt)" if card["reversed"] else ""
+        parts.append(
+            f"## {card['number']}. {text['position_name']}: {text['card_name']}{turned}\n"
+            f"Buch ({card['name']}): {card['meaning']}\n{text['translation']}\n{text['for_you']}"
+        )
+    parts.append(reading["summary"])
+    return "\n\n".join(parts)
+
+
+def _generate_and_send_tarot(phone: str, state: dict) -> bool:
+    try:
+        question = state.get("tarot_question") or ""
+        spread = tarot.spread(json.loads(state["tarot_spread"]))
+        reading = claude_service.generate_tarot_reading(state, question, spread)
+
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        pdf_path = os.path.join(REPORTS_DIR, f"report_{phone}.pdf")
+        pdf_generator.generate_tarot_report_pdf(pdf_path, question, spread, reading)
+
+        messaging.send_document(phone, pdf_path, "Tarot-Legung.pdf", caption="Hier ist deine Tarot-Legung. 🌙")
+    except Exception:
+        logger.exception("Tarot-Pipeline fehlgeschlagen für %s", phone)
+        try:
+            messaging.send_text(
+                phone,
+                "Bei der Erstellung deines Berichts ist leider ein Fehler "
+                "aufgetreten. Keine Sorge — deine Zahlung ist registriert. "
+                "Schreib mir einfach eine beliebige Nachricht, dann versuche "
+                "ich es sofort noch einmal.",
+            )
+        except Exception:
+            logger.exception("Fehlerbenachrichtigung an %s fehlgeschlagen", phone)
+        return False
+
+    conversation_state.update(
+        phone, state="report_sent", last_interpretation=_tarot_text(question, spread, reading),
+        post_report_chat_history=None, report_calendar_end_date=None,
+    )
+    logger.info("Tarot-Legung erfolgreich an %s gesendet.", phone)
     return True

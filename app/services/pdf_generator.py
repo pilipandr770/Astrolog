@@ -21,10 +21,10 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 from weasyprint import HTML
 
-from app.services import chart_svg
+from app.services import chart_svg, tarot
 
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "..", "templates")
-env = Environment(loader=FileSystemLoader(TEMPLATE_DIR))
+env = Environment(loader=FileSystemLoader(TEMPLATE_DIR), autoescape=True)
 
 # Языконезависимые символы для ячеек календарной сетки; их расшифровка
 # стоит в таблице позиций, которую пишет Claude (колонка с теми же
@@ -152,4 +152,25 @@ def generate_jyotish_report_pdf(
         segments=segments,
         planet_abbr=PLANET_ABBR,
         planet_colors=chart_svg.PLANET_COLORS,
+    )
+
+
+def generate_tarot_report_pdf(output_path: str, question: str, spread: list, reading: dict):
+    """
+    spread — aus app.services.tarot.spread() (Karte, Buchzitat, Bild);
+    reading — aus claude_service.generate_tarot_reading(). Das Zitat kommt
+    immer aus dem Buch, nie aus der Antwort des Modells.
+    """
+    today = date.today()
+    return _render(
+        "tarot_report.html",
+        output_path,
+        method_label="Tarot · Waite-Smith",
+        title=reading["title"],
+        question=question,
+        birth_data={"date": today.strftime("%d.%m.%Y")},
+        cards=[{**card, "text": text} for card, text in zip(spread, reading["cards"])],
+        labels=reading["labels"],
+        summary=[p.strip() for p in reading["summary"].split("\n") if p.strip()],
+        source_line=tarot.SOURCE_LINE,
     )

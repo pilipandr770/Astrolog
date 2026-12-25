@@ -1,0 +1,219 @@
+import sys
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import json
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+from app.config import Config
+from app.db import init_db
+from app.models import conversation_state
+from app.services import claude_service, dialog_manager, messaging, pdf_generator, report_generator, tarot, telegram_api
+
+PHONE = "tg:555"
+
+
+def _state():
+    return conversation_state.get_or_create(PHONE)
+
+
+def _say(content, type_="text"):
+    dialog_manager.handle_message(PHONE, {"phone": PHONE, "type": type_, "content": content})
+
+
+@pytest.fixture()
+def db(tmp_path, monkeypatch):
+    monkeypatch.setattr(Config, "DATABASE_PATH", str(tmp_path / "bot.db"))
+    monkeypatch.setattr(Config, "TAROT_ENABLED", True)
+    monkeypatch.setattr(Config, "TAROT_PRICE_EUR", "4.99")
+    monkeypatch.setattr(dialog_manager, "_capture_language_signal", lambda *a: None)
+    init_db()
+    conversation_state.get_or_create(PHONE)
+
+
+def _fake_reading(spread):
+    return {
+        "title": "Deine Legung",
+        "labels": {k: k for k in claude_service._LABELS},
+        "cards": [
+            {"position_name": f"P{c['number']}", "card_name": c["name"], "translation": "T", "for_you": "F <b>"}
+            for c in spread
+        ],
+        "summary": "Erster Absatz.\nZweiter Absatz.",
+    }
+
+
+def test_book_data_is_complete():
+    ids = tarot.card_ids()
+    assert len(ids) == len(set(ids)) == 78
+    data = tarot._load()
+    assert [p["number"] for p in data["positions"]] == list(range(1, 11))
+    for card in data["cards"]:
+        assert card["upright"] and card["reversed"], card["id"]
+        assert os.path.exists(os.path.join(tarot.IMAGE_DIR, f"{card['id']}.jpg")), card["id"]
+
+
+def test_shuffle_uses_every_card_once():
+    deck = tarot.shuffle_deck()
+    assert sorted(card_id for card_id, _ in deck) == sorted(tarot.card_ids())
+    assert {turned for _, turned in deck} <= {True, False}
+
+
+def test_spread_takes_the_meaning_that_matches_the_orientation():
+    cards = tarot.spread([["major_00", False], ["major_00", True]])
+    assert cards[0]["meaning"].startswith("Folly, mania")
+    assert cards[1]["meaning"].startswith("Negligence, absence")
+    assert [c["position"] for c in cards] == ["What covers him", "What crosses him"]
+
+
+def test_tarot_is_off_unless_enabled_or_previewing(monkeypatch):
+    monkeypatch.setattr(Config, "TAROT_ENABLED", False)
+    monkeypatch.setattr(Config, "TAROT_PREVIEW_PHONES", frozenset({"tg:1"}))
+    assert tarot.is_available("tg:1")
+    assert not tarot.is_available("tg:2")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_sales_role_offers_tarot_only_when_available(db, monkeypatch, enabled):
+    monkeypatch.setattr(Config, "TAROT_ENABLED", enabled)
+    monkeypatch.setattr(Config, "TAROT_PREVIEW_PHONES", frozenset())
+    reply = SimpleNamespace(content=[SimpleNamespace(type="text", text="Hallo")], stop_reason="end_turn")
+    with patch.object(claude_service.client.messages, "create", return_value=reply) as create:
+        claude_service.generate_sales_reply({"phone": PHONE}, [], "Hi")
+
+    kwargs = create.call_args.kwargs
+    enum = kwargs["tools"][0]["input_schema"]["properties"]["method"]["enum"]
+    assert ("tarot" in enum) is enabled
+    assert ("TAROT-LEGUNG" in kwargs["system"]) is enabled
+    # das gemeinsame Tool bleibt unverändert (Felix nutzt ASTRO_METHODS)
+    assert "tarot" not in claude_service.START_INTAKE_TOOL["input_schema"]["properties"]["method"]["enum"]
+
+
+def test_whole_path_question_shuffle_draw_payment_link(db):
+    conversation_state.update(PHONE, state="sales_chat", ai_notice_at="x")
+    with patch.object(claude_service, "generate_sales_reply", return_value=("Gern!", True, "tarot")), \
+         patch.object(messaging, "send_text") as send_text, \
+         patch.object(messaging, "send_buttons") as send_buttons, \
+         patch.object(messaging, "send_image") as send_image, \
+         patch.object(claude_service, "generate_tarot_teaser", return_value="Teaser"), \
+         patch.object(dialog_manager.stripe_service, "create_checkout_session",
+                      return_value={"id": "cs_1", "url": "https://pay.example/1"}) as checkout:
+        _say("Ich möchte Tarot")
+        assert _state()["state"] == "awaiting_question"
+
+        _say("Soll ich den Job wechseln?")
+        assert _state()["state"] == "awaiting_draw"
+        first_deck = _state()["tarot_deck"]
+        send_buttons.assert_called_once()
+
+        _say("tarot:shuffle", "button")
+        deck = json.loads(_state()["tarot_deck"])
+        assert json.dumps(deck) != first_deck
+
+        _say("tarot:draw", "button")
+        state = _state()
+        assert state["state"] == "awaiting_payment"
+        assert json.loads(state["tarot_spread"]) == deck[:10]
+        assert state["stripe_session_id"] == "cs_1"
+        send_image.assert_called_once()
+        assert checkout.call_args.kwargs["price_eur"] == "4.99"
+        assert "Tarot" in checkout.call_args.kwargs["product_name"]
+        payment_message = send_text.call_args.args[1]
+        assert "Tarot-Legung (4.99 €)" in payment_message
+        assert "Lal-Kitab" not in payment_message
+
+        # ein zweiter Druck auf "ziehen" ändert die bezahlte Legung nicht
+        _say("tarot:draw", "button")
+        assert json.loads(_state()["tarot_spread"]) == deck[:10]
+
+
+@pytest.mark.parametrize("word, expected", [
+    ("1", "awaiting_draw"), ("Перемешать колоду!", "awaiting_draw"), ("2️⃣", "awaiting_payment"),
+    ("вытянуть", "awaiting_payment"), ("was passiert hier eigentlich gerade", "awaiting_draw"),
+])
+def test_cards_can_be_shuffled_and_drawn_without_buttons(db, word, expected):
+    conversation_state.update(PHONE, state="awaiting_draw", astro_method="tarot", ai_notice_at="x",
+                              tarot_question="Was nun?", tarot_deck=json.dumps(tarot.shuffle_deck()))
+    with patch.object(messaging, "send_text"), patch.object(messaging, "send_buttons"), \
+         patch.object(messaging, "send_image"), \
+         patch.object(claude_service, "generate_tarot_teaser", return_value="Teaser"), \
+         patch.object(dialog_manager, "_send_payment_link"):
+        _say(word)
+    assert _state()["state"] == expected
+
+
+def test_old_button_after_the_reading_does_nothing(db):
+    conversation_state.update(PHONE, state="report_sent", astro_method="tarot", ai_notice_at="x")
+    with patch.object(dialog_manager, "_handle_post_report_chat") as coach, \
+         patch.object(messaging, "send_text") as send_text:
+        _say("tarot:draw", "button")
+    coach.assert_not_called()
+    send_text.assert_not_called()
+
+
+def test_renewal_asks_for_a_new_question(db):
+    conversation_state.update(PHONE, state="report_sent", astro_method="tarot", ai_notice_at="x",
+                              paid=1, tarot_question="Alt?", tarot_spread="[]", last_interpretation="Text")
+    with patch.object(claude_service, "generate_post_report_reply", return_value=("Gern!", True)), \
+         patch.object(messaging, "send_text"):
+        _say("Ja, neue Legung bitte")
+    state = _state()
+    assert state["state"] == "awaiting_question"
+    assert state["paid"] == 0 and state["tarot_spread"] is None
+
+
+def test_paid_tarot_reading_is_delivered_as_pdf(db, tmp_path, monkeypatch):
+    monkeypatch.setattr(report_generator, "REPORTS_DIR", str(tmp_path))
+    drawn = tarot.shuffle_deck()[:10]
+    conversation_state.update(PHONE, state="paid", paid=1, astro_method="tarot",
+                              tarot_question="Was <nun>?", tarot_spread=json.dumps(drawn))
+    with patch.object(claude_service, "generate_tarot_reading",
+                      side_effect=lambda state, question, spread: _fake_reading(spread)), \
+         patch.object(messaging, "send_document") as send_document:
+        assert report_generator.generate_and_send_report(PHONE)
+
+    pdf_path = send_document.call_args.args[1]
+    with open(pdf_path, "rb") as f:
+        assert f.read(4) == b"%PDF"
+    state = _state()
+    assert state["state"] == "report_sent"
+    assert tarot.spread(drawn)[0]["meaning"] in state["last_interpretation"]
+
+
+def test_incomplete_reading_is_rejected(db):
+    block = SimpleNamespace(type="tool_use", input={"title": "x", "cards": []})
+    reply = SimpleNamespace(content=[block], stop_reason="max_tokens")
+    with patch.object(claude_service.client.messages, "create", return_value=reply):
+        with pytest.raises(ValueError):
+            claude_service.generate_tarot_reading({}, "Frage?", tarot.spread(tarot.shuffle_deck()[:10]))
+
+
+def test_number_and_reversed_marker_are_not_printed_twice(db):
+    spread = tarot.spread(tarot.shuffle_deck()[:10])
+    reading = _fake_reading(spread)
+    reading["cards"][0].update(position_name="1. Was dich umgibt", card_name="Der Magier (umgekehrt)")
+    reply = SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=reading)], stop_reason="tool_use")
+    with patch.object(claude_service.client.messages, "create", return_value=reply):
+        result = claude_service.generate_tarot_reading({}, "Frage?", spread)
+    assert result["cards"][0]["position_name"] == "Was dich umgibt"
+    assert result["cards"][0]["card_name"] == "Der Magier"
+
+
+def test_telegram_button_press_is_parsed():
+    update = {"update_id": 1, "callback_query": {
+        "id": "99", "data": "tarot:shuffle", "message": {"message_id": 5, "chat": {"id": 555}},
+    }}
+    message = telegram_api.extract_incoming_message(update)
+    assert message["phone"] == PHONE
+    assert (message["type"], message["content"], message["callback_id"]) == ("button", "tarot:shuffle", "99")
+
+
+def test_whatsapp_gets_numbered_choices_instead_of_buttons():
+    with patch.object(messaging, "_localized", side_effect=lambda phone, text, localize: text), \
+         patch.object(messaging.evolution_api, "send_text") as send:
+        messaging.send_buttons("491", "Wähle:", dialog_manager.TAROT_BUTTONS)
+    assert "1️⃣ 🔀 Karten mischen" in send.call_args.args[1]
+    assert "2️⃣ ✋ Karten ziehen" in send.call_args.args[1]

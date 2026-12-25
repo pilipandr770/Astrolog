@@ -27,6 +27,7 @@ app/services/payment_poller.py), а не через вебхук — серве�
 """
 import json
 import logging
+import re
 import threading
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -44,6 +45,7 @@ from app.services import (
     natal_chart,
     report_generator,
     stripe_service,
+    tarot,
     telegram_api,
     translator,
     whisper_service,
@@ -72,6 +74,11 @@ MAX_POST_REPORT_HISTORY_TURNS = 8
 # Geburtsort-Zeitzone des Kunden, sondern Berlin als Standard-Bezugszeitzone
 # des Produkts (siehe auch die deutsche Standardsprache in claude_service.py).
 BERLIN_TZ = ZoneInfo("Europe/Berlin")
+
+TAROT_BUTTONS = [("🔀 Karten mischen", "tarot:shuffle"), ("✋ Karten ziehen", "tarot:draw")]
+# Antworten ohne Knopf (WhatsApp: Zahl; sonst auch ein Wort, auch aus Sprachnachrichten)
+_SHUFFLE_WORDS = {"1", "mischen", "misch", "shuffle", "перемешать", "перемешай", "перемішати", "перемішай"}
+_DRAW_WORDS = {"2", "ziehen", "zieh", "draw", "вытянуть", "вытяни", "тяни", "витягнути", "витягни", "тягни"}
 
 # EU AI Act Art. 50: spätestens beim ersten Kontakt sagen, dass hier eine KI
 # antwortet. Fester Text aus dem Code, damit das Modell ihn nicht weglassen kann.
@@ -153,15 +160,26 @@ def _handle_message_locked(phone: str, message: dict) -> None:
             sales_chat_history=None,
             last_interpretation=None,
             post_report_chat_history=None,
+            tarot_question=None,
+            tarot_deck=None,
+            tarot_spread=None,
         )
         state = conversation_state.get_or_create(phone)
 
-    _capture_language_signal(phone, state, text)
+    is_button = message["type"] == "button"
+    if not is_button:
+        _capture_language_signal(phone, state, text)
     _show_ai_notice_once(phone, state)
 
     current = state["state"]
 
-    if current in ("new", "sales_chat"):
+    if is_button and current not in ("awaiting_draw", "awaiting_payment"):
+        pass  # alter Knopf, z. B. nach Abschluss der Legung
+    elif current == "awaiting_question":
+        _handle_tarot_question(phone, text)
+    elif current == "awaiting_draw":
+        _handle_tarot_draw(phone, text, state)
+    elif current in ("new", "sales_chat"):
         _handle_sales_chat(phone, text, state)
     elif current == "awaiting_date":
         _handle_date(phone, text)
@@ -206,7 +224,7 @@ def _show_ai_notice_once(phone: str, state: dict) -> None:
 
 
 def _extract_text(phone: str, message: dict) -> str | None:
-    if message["type"] == "text":
+    if message["type"] in ("text", "button"):
         return message["content"]
 
     if message["type"] == "audio":
@@ -298,7 +316,13 @@ def _handle_sales_chat(phone: str, text: str, state: dict) -> None:
     ]
     history = history[-(MAX_SALES_HISTORY_TURNS * 2):]
 
-    if ready:
+    if ready and method == tarot.METHOD:
+        conversation_state.update(
+            phone, state="awaiting_question", sales_chat_history=None, astro_method=method
+        )
+        messaging.send_text(phone, reply_text, localize=False)
+        _ask_tarot_question(phone)
+    elif ready:
         conversation_state.update(
             phone, state="awaiting_date", sales_chat_history=None, astro_method=method
         )
@@ -338,7 +362,7 @@ def _handle_post_report_chat(phone: str, text: str, state: dict) -> None:
     today_dasha = None
     if state.get("astro_method") == "jyotish":
         today_dasha = report_generator.compute_jyotish_today_snapshot(state, target_date=now.date())
-    else:
+    elif state.get("astro_method") != tarot.METHOD:
         today_snapshot = report_generator.compute_today_snapshot(state, target_date=now.date())
 
     try:
@@ -389,6 +413,15 @@ def _handle_renewal(phone: str, state: dict) -> None:
     Zahlungslink verschickt (kein neuer Teaser, der Kunde kennt den Service
     bereits).
     """
+    if state.get("astro_method") == tarot.METHOD:
+        conversation_state.update(
+            phone, state="awaiting_question", paid=0, stripe_session_id=None,
+            tarot_question=None, tarot_deck=None, tarot_spread=None,
+            last_interpretation=None, post_report_chat_history=None,
+        )
+        _ask_tarot_question(phone)
+        return
+
     conversation_state.update(
         phone,
         state="awaiting_payment",
@@ -579,6 +612,76 @@ def _send_jyotish_teaser(phone: str, state: dict) -> None:
     messaging.send_text(phone, teaser_text, localize=False)
 
 
+def _offer(state: dict) -> tuple[str, str, str]:
+    """(Name im Chat, Preis in EUR, Produktname in Stripe) für die gewählte Leistung."""
+    if state.get("astro_method") == tarot.METHOD:
+        return "Tarot-Legung", Config.TAROT_PRICE_EUR, "Persönliche Tarot-Legung (PDF)"
+    label = "Jyotish-Auswertung" if state.get("astro_method") == "jyotish" else "Lal-Kitab-Auswertung"
+    return label, Config.REPORT_PRICE_EUR, stripe_service.DEFAULT_PRODUCT_NAME
+
+
+# --- Tarot ------------------------------------------------------------------
+
+def _ask_tarot_question(phone: str) -> None:
+    messaging.send_text(
+        phone,
+        "Welche Frage möchtest du an die Karten stellen? Schreib sie in einem Satz — "
+        "oder schick mir eine Sprachnachricht.",
+    )
+
+
+def _handle_tarot_question(phone: str, text: str) -> None:
+    question = text.strip()[:500]
+    if len(question) < 5:
+        _ask_tarot_question(phone)
+        return
+    conversation_state.update(
+        phone, tarot_question=question, tarot_deck=json.dumps(tarot.shuffle_deck()), state="awaiting_draw",
+    )
+    messaging.send_buttons(
+        phone,
+        "Denk an deine Frage und misch die Karten, so oft du möchtest. "
+        "Wenn es sich richtig anfühlt, zieh sie.",
+        TAROT_BUTTONS,
+    )
+
+
+def _handle_tarot_draw(phone: str, text: str, state: dict) -> None:
+    words = set(re.findall(r"\w+", text.lower().replace("\ufe0f", "").replace("\u20e3", "")))
+    if text == "tarot:draw" or (len(words) <= 4 and words & _DRAW_WORDS):
+        _draw_cards(phone, state)
+    elif text == "tarot:shuffle" or (len(words) <= 4 and words & _SHUFFLE_WORDS):
+        conversation_state.update(phone, tarot_deck=json.dumps(tarot.shuffle_deck()))
+        messaging.send_buttons(phone, "Die Karten sind neu gemischt. 🔀", TAROT_BUTTONS)
+    else:
+        messaging.send_buttons(phone, "Die Karten warten: mischen oder ziehen?", TAROT_BUTTONS)
+
+
+def _draw_cards(phone: str, state: dict) -> None:
+    """Legt die zehn Karten fest (vor der Zahlung, danach unveränderlich),
+    zeigt die erste und schickt den Zahlungslink."""
+    deck = json.loads(state.get("tarot_deck") or "null") or tarot.shuffle_deck()
+    drawn = deck[: tarot.SPREAD_SIZE]
+    conversation_state.update(phone, tarot_spread=json.dumps(drawn), state="awaiting_payment")
+    state = conversation_state.get_or_create(phone)
+
+    card = tarot.spread(drawn)[0]
+    try:
+        turned = " (reversed)" if card["reversed"] else ""
+        messaging.send_image(
+            phone, card["image"],
+            f"{card['number']}. {card['position']} · {card['name']}{turned}\n"
+            f"A. E. Waite, 1911: “{card['meaning']}”"[:1024],
+        )
+        teaser = claude_service.generate_tarot_teaser(state, state.get("tarot_question") or "", card)
+        if teaser:
+            messaging.send_text(phone, teaser, localize=False)
+    except Exception:
+        logger.exception("Tarot-Vorschau fehlgeschlagen für %s", phone)  # Zahlungslink kommt trotzdem
+
+    _send_payment_link(phone, state, with_summary=True)
+
+
 def _payment_redirect_urls(phone: str) -> tuple[str, str]:
     """
     Stripe verlangt gültige success_url/cancel_url, aber ohne eigene
@@ -609,7 +712,10 @@ def _send_payment_link(phone: str, state: dict, with_summary: bool) -> None:
     success_url, cancel_url = _payment_redirect_urls(phone)
 
     try:
-        session = stripe_service.create_checkout_session(phone, success_url, cancel_url)
+        _, price, product = _offer(state)
+        session = stripe_service.create_checkout_session(
+            phone, success_url, cancel_url, price_eur=price, product_name=product
+        )
     except Exception:
         logger.exception("Stripe-Checkout-Session fehlgeschlagen für %s", phone)
         messaging.send_text(
@@ -649,8 +755,11 @@ def _remind_payment(phone: str, state: dict) -> None:
 
 
 def _send_payment_message(phone: str, state: dict, checkout_url: str, with_summary: bool) -> None:
+    label, price, _ = _offer(state)
     summary = ""
-    if with_summary:
+    if with_summary and state.get("astro_method") == tarot.METHOD:
+        summary = f"Alles bereit! Die Karten liegen.\n❓ {state.get('tarot_question')}\n\n"
+    elif with_summary:
         birth_date_display = date.fromisoformat(state["birth_date"]).strftime("%d.%m.%Y")
         summary = (
             "Alles bereit! Deine Angaben:\n"
@@ -661,7 +770,7 @@ def _send_payment_message(phone: str, state: dict, checkout_url: str, with_summa
 
     messaging.send_text(
         phone,
-        f"{summary}Um deine persönliche Lal-Kitab-Auswertung ({Config.REPORT_PRICE_EUR} €) "
+        f"{summary}Um deine persönliche {label} ({price} €) "
         f"zu erhalten, schließe bitte die Zahlung ab:\n{checkout_url}\n\n"
         "Sobald die Zahlung bestätigt ist, sende ich dir automatisch deinen Bericht.",
     )

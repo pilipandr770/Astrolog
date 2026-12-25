@@ -43,6 +43,14 @@ class Config:
     STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "")
     REPORT_PRICE_EUR = os.getenv("REPORT_PRICE_EUR", "9.99")
 
+    # Tarot-Legung (app/services/tarot.py). Aus für alle, solange nicht
+    # freigeschaltet; TAROT_PREVIEW_PHONES ("tg:123,49151…") darf vorab testen.
+    TAROT_ENABLED = os.getenv("TAROT_ENABLED", "false").lower() == "true"
+    TAROT_PREVIEW_PHONES = frozenset(
+        p.strip() for p in os.getenv("TAROT_PREVIEW_PHONES", "").split(",") if p.strip()
+    )
+    TAROT_PRICE_EUR = os.getenv("TAROT_PRICE_EUR") or REPORT_PRICE_EUR
+
     # Kleines, günstiges Modell für die Übersetzung der festen Bot-Texte in
     # die Sprache des Kunden (app/services/translator.py).
     TRANSLATE_MODEL = os.getenv("TRANSLATE_MODEL", "claude-haiku-4-5")

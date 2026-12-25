@@ -7,10 +7,12 @@
 TODO: промпт не финализирован, нужно протестировать на реальных находках
 из lal_kitab.py и откалибровать тон/длину под целевую аудиторию продукта.
 """
+import re
+
 import anthropic
 from app.config import Config
 from app.models import settings
-from app.services import chart_svg, jyotish
+from app.services import chart_svg, jyotish, tarot
 
 client = anthropic.Anthropic(api_key=Config.ANTHROPIC_API_KEY)
 
@@ -213,13 +215,16 @@ def generate_sales_reply(birth_data: dict, history: list, user_message: str) -> 
     Prompt-Drift/versehentliches Durchsickern eines Markers in die Antwort.
     """
     messages = list(history) + [{"role": "user", "content": user_message}]
-    system = _with_extra_instructions(f"{_sales_system_prompt()}\n\n{_language_directive(birth_data)}")
+    prompt, intake_tool = _sales_system_prompt(), START_INTAKE_TOOL
+    if tarot.is_available((birth_data or {}).get("phone") or ""):
+        prompt, intake_tool = f"{prompt}\n\n{_tarot_offer()}", _intake_tool_with_tarot()
+    system = _with_extra_instructions(f"{prompt}\n\n{_language_directive(birth_data)}")
 
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
         max_tokens=600,
         system=system,
-        tools=[START_INTAKE_TOOL],
+        tools=[intake_tool],
         messages=messages,
     )
     text = "".join(block.text for block in response.content if block.type == "text").strip()
@@ -432,7 +437,7 @@ def generate_post_report_reply(
     """
     messages = list(history) + [{"role": "user", "content": user_message}]
     system = _with_extra_instructions(
-        f"{_post_report_system_prompt(calendar_end_date, now_str)}\n\n"
+        f"{_tarot_coach_prompt(now_str) if birth_data.get('astro_method') == tarot.METHOD else _post_report_system_prompt(calendar_end_date, now_str)}\n\n"
         f"{_delivery_facts(birth_data.get('phone'))} {AI_FACT}\n\n"
         f"{_language_directive(birth_data)}\n\n"
         f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n"
@@ -445,7 +450,7 @@ def generate_post_report_reply(
         model=Config.ANTHROPIC_MODEL,
         max_tokens=500,
         system=system,
-        tools=[START_RENEWAL_TOOL],
+        tools=[TAROT_RENEWAL_TOOL if birth_data.get("astro_method") == tarot.METHOD else START_RENEWAL_TOOL],
         messages=messages,
     )
     text = "".join(block.text for block in response.content if block.type == "text")
@@ -872,3 +877,170 @@ Deutung für diese Maha-/Antardasha-Kombination:
         messages=[{"role": "user", "content": user_message}],
     )
     return "".join(block.text for block in response.content if block.type == "text")
+
+
+# ---------------------------------------------------------------------------
+# Tarot (app/services/tarot.py): Karten und Deutungen wählt der Code aus dem
+# Buch von A. E. Waite. Claude übersetzt und bezieht sie auf die Frage.
+# ---------------------------------------------------------------------------
+
+def _tarot_offer() -> str:
+    return (
+        "Zusätzlich zu den zwei astrologischen Methoden gibt es eine TAROT-LEGUNG "
+        f"({Config.TAROT_PRICE_EUR} €, Methode 'tarot'): Der Kunde braucht KEINE Geburtsdaten. "
+        "Er stellt eine Frage, mischt selbst die Karten und zieht. Gelegt wird das keltische "
+        "Kreuz mit 10 Karten, gedeutet nach A. E. Waite, 'The Pictorial Key to the Tarot' (1911), "
+        "mit den Karten von Pamela Colman Smith. Kostenlos sieht er die erste Karte, die volle "
+        "Legung kommt nach der Zahlung als PDF mit den Originalzitaten aus dem Buch. Sobald er "
+        "eine Legung möchte, rufe 'start_intake' mit method 'tarot' auf."
+    )
+
+
+def _intake_tool_with_tarot() -> dict:
+    schema = START_INTAKE_TOOL["input_schema"]
+    method = {**schema["properties"]["method"], "enum": [*ASTRO_METHODS, tarot.METHOD]}
+    return {
+        **START_INTAKE_TOOL,
+        "description": START_INTAKE_TOOL["description"] + (
+            " Für method 'tarot' sind keine Geburtsdaten nötig: rufe das Tool auf, sobald der "
+            "Nutzer eine Tarot-Legung möchte."
+        ),
+        "input_schema": {**schema, "properties": {**schema["properties"], "method": method}},
+    }
+
+
+_TAROT_RULES = """Du gibst wieder, was in A. E. Waites Buch "The Pictorial Key to the Tarot" \
+(1911) steht. Die Karten, ihre Lage und die Deutung aus dem Buch sind vorgegeben.
+- Nutze ausschließlich die angegebene Buchdeutung und den Positionstext. Keine eigene \
+Kartensymbolik, keine Bedeutungen aus anderen Schulen, nichts hinzuerfinden.
+- Übersetzungen sind getreu und vollständig, auch bei unangenehmen Wörtern — nichts \
+beschönigen und nichts dazudichten. Übersetze nach der Bedeutung von 1911, keine falschen \
+Freunde ("anecdotes" = Geschichten, Berichte; "rule" = Herrschaft, Leitung).
+- Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
+Das Geschlecht der fragenden Person ist unbekannt — formuliere geschlechtsneutral.
+- Waites "him"/"Querent" meint die fragende Person.
+- Nichts als sichere Vorhersage darstellen; keine Tatsachenbehauptungen zu Gesundheit, Geld \
+oder Recht. Stehen im Buch Wörter wie Tod oder Krankheit, sage, dass es die historischen \
+Worte des Autors sind und keine Vorhersage.
+- Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, keine Emojis, kein Markdown."""
+
+
+def _tarot_card_block(card: dict) -> str:
+    return (
+        f"Position {card['number']}: {card['position']}\n"
+        f"Positionstext aus dem Buch: {card['position_text']}\n"
+        f"Karte: {card['name']}{' (umgekehrt)' if card['reversed'] else ''}\n"
+        f"Deutung aus dem Buch: {card['meaning']}"
+    )
+
+
+def generate_tarot_teaser(birth_data: dict, question: str, card: dict) -> str:
+    response = client.messages.create(
+        model=Config.ANTHROPIC_MODEL,
+        max_tokens=500,
+        system=_with_extra_instructions(_TAROT_RULES),
+        messages=[{"role": "user", "content": (
+            f"Sprachrichtlinie: {_language_directive(birth_data)}\n\nFrage: {question}\n\n"
+            f"{_tarot_card_block(card)}\n\nSchreibe ca. 60-90 Wörter: zuerst, was das Buch zu "
+            "dieser ersten Karte sagt, dann kurz der Bezug zur Frage. Schließe damit, dass die "
+            "anderen neun Karten mit der vollen Legung kommen."
+        )}],
+    )
+    return "".join(b.text for b in response.content if b.type == "text").strip()
+
+
+_LABELS = ("question", "from_book", "translation", "for_you", "summary", "reversed")
+
+TAROT_READING_TOOL = {
+    "name": "write_reading",
+    "description": "Die ausformulierte Tarot-Legung abgeben.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "Titel der Legung, max. 6 Wörter, nicht die Frage wiederholen"},
+            "labels": {
+                "type": "object",
+                "description": (
+                    "Kurze Überschriften in der Zielsprache: question='Deine Frage', "
+                    "from_book='Im Buch steht', translation='Übersetzung', "
+                    "for_you='Zu deiner Frage', summary='Zusammenfassung', reversed='umgekehrte Lage' "
+                    "(steht in Klammern hinter jedem Kartennamen, muss zu jedem grammatischen Geschlecht passen)"
+                ),
+                "properties": {key: {"type": "string"} for key in _LABELS},
+                "required": list(_LABELS),
+            },
+            "cards": {
+                "type": "array",
+                "description": "Genau ein Eintrag je Position, in derselben Reihenfolge",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "position_name": {"type": "string", "description": "Name der Position, übersetzt, ohne Nummer"},
+                        "card_name": {"type": "string", "description": "Nur der Kartenname, übersetzt, ohne Zusatz wie umgekehrt"},
+                        "translation": {"type": "string", "description": "Getreue Übersetzung der Buchdeutung"},
+                        "for_you": {"type": "string", "description": "2-4 Sätze: Deutung, Position und Frage"},
+                    },
+                    "required": ["position_name", "card_name", "translation", "for_you"],
+                },
+            },
+            "summary": {"type": "string", "description": "1-2 Absätze, nur aus den zehn Karten"},
+        },
+        "required": ["title", "labels", "cards", "summary"],
+    },
+}
+
+
+def generate_tarot_reading(birth_data: dict, question: str, spread: list[dict]) -> dict:
+    """Wirft ValueError, wenn die Antwort unvollständig ist — dann wird wie
+    bei den anderen Berichten später erneut versucht."""
+    blocks = "\n\n".join(_tarot_card_block(card) for card in spread)
+    response = client.messages.create(
+        model=Config.ANTHROPIC_MODEL,
+        max_tokens=8000,
+        system=_with_extra_instructions(_TAROT_RULES),
+        tools=[TAROT_READING_TOOL],
+        tool_choice={"type": "tool", "name": "write_reading"},
+        messages=[{"role": "user", "content": (
+            f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n"
+            f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n"
+            f"Frage des Kunden: {question}\n\n{blocks}"
+        )}],
+    )
+    reading = next((b.input for b in response.content if b.type == "tool_use"), None)
+    cards = (reading or {}).get("cards")
+    complete = (
+        isinstance(cards, list) and len(cards) == len(spread)
+        and all(isinstance(c, dict) and all(str(c.get(k) or "").strip() for k in
+                ("position_name", "card_name", "translation", "for_you")) for c in cards)
+        and all(str((reading.get("labels") or {}).get(k) or "").strip() for k in _LABELS)
+        and str(reading.get("title") or "").strip() and str(reading.get("summary") or "").strip()
+    )
+    if not complete:
+        raise ValueError(f"Tarot-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
+    # Nummer und "(umgekehrt)" setzt das Template selbst — nicht doppelt drucken.
+    for text in cards:
+        text["position_name"] = re.sub(r"^\s*\d+\s*[.):]\s*", "", text["position_name"])
+        text["card_name"] = re.sub(r"\s*\([^)]*\)\s*$", "", text["card_name"])
+    return reading
+
+
+TAROT_RENEWAL_TOOL = {
+    "name": "start_renewal",
+    "description": (
+        "Aufrufen, wenn der Kunde zustimmt, eine neue Tarot-Legung zu einer neuen Frage zu "
+        "bestellen. NICHT aufrufen, solange er nur nachfragt oder zögert."
+    ),
+    "input_schema": {"type": "object", "properties": {}},
+}
+
+
+def _tarot_coach_prompt(now_str: str) -> str:
+    return f"""Du begleitest einen Kunden NACH seiner bezahlten Tarot-Legung. Der Text der \
+Legung steht unten. Jetziger Zeitpunkt: {now_str}.
+- Beantworte Rückfragen nur aus diesem Text und den dort zitierten Deutungen aus Waites Buch. \
+Ziehe keine neuen Karten und erfinde keine neuen Bedeutungen.
+- Antworte kurz und im Gesprächston, ermutigend aber ehrlich. Keine Tatsachenbehauptungen zu \
+Gesundheit, Geld oder Recht.
+- Hat der Kunde eine NEUE Frage an die Karten, biete eine neue Legung an; stimmt er zu, rufe \
+'start_renewal' auf und schreibe dazu eine kurze Bestätigung.
+- Möchte er ein Horoskop, sage ihm, dass er dafür 'neu' schreiben kann."""
