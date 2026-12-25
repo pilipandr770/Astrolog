@@ -123,10 +123,12 @@
         color: #c9a24a;
         vertical-align: 2pt;
     }
+    /* Kein Kursiv: EB Garamond Italic aus dem Debian-Paket stellt Kyrillisch
+       als Zeichensalat dar (russische/ukrainische Berichte unlesbar). */
+    h3, em, i, cite { font-style: normal; }
     .interpretation h3 {
         font-size: 13pt;
-        font-style: italic;
-        font-weight: normal;
+        font-weight: 600;
         color: #6b4520;
         margin: 14pt 0 4pt 0;
         page-break-after: avoid;

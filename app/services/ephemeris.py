@@ -13,8 +13,18 @@
 import swisseph as swe
 from app.config import Config
 
-swe.set_ephe_path(Config.EPHE_PATH)
-swe.set_sid_mode(swe.SIDM_LAHIRI)
+
+def _configure_swisseph() -> None:
+    """
+    Swiss Ephemeris merkt sich Ephemeriden-Pfad und Ayanamsha PRO THREAD.
+    Ein einmaliger Aufruf beim Import gilt nur für den Haupt-Thread — der
+    Payment-Poller und die Webhook-Threads rechneten dann still mit der
+    Voreinstellung Fagan/Bradley (ca. 0,9° daneben, falsche Dasha-Daten).
+    Deshalb vor jeder Berechnung aufrufen.
+    """
+    swe.set_ephe_path(Config.EPHE_PATH)
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+
 
 PLANETS = {
     "Sun": swe.SUN,
@@ -48,6 +58,7 @@ def calculate_positions(year: int, month: int, day: int, hour: float, lat: float
     функции — используй app.services.geocoding для получения TZ по месту
     рождения и корректно учитывай исторический DST.
     """
+    _configure_swisseph()
     jd = swe.julday(year, month, day, hour)
     flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
 

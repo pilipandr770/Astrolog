@@ -1,5 +1,6 @@
 import sys
 import os
+import threading
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.services.ephemeris import calculate_positions, assign_houses
@@ -29,3 +30,17 @@ def test_rahu_ketu_are_opposite():
     positions = calculate_positions(1990, 5, 15, 14.5, lat=50.1109, lon=8.6821)
     diff = abs(positions["Rahu"]["longitude"] - positions["Ketu"]["longitude"])
     assert abs(diff - 180) < 0.01
+
+
+def test_background_thread_uses_lahiri_ayanamsha():
+    # swisseph keeps the ayanamsha per thread: the payment poller and the webhook
+    # threads once computed with Fagan/Bradley (about 0.9 degrees off).
+    args = (1949, 9, 15, 12.75, 49.49, 31.27)
+    results = {}
+    worker = threading.Thread(target=lambda: results.update(calculate_positions(*args)))
+    worker.start()
+    worker.join()
+
+    assert results == calculate_positions(*args)
+    # Lahiri sidereal Moon for this moment; Fagan/Bradley would give 57.46
+    assert abs(results["Moon"]["longitude"] - 58.34) < 0.05
