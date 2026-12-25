@@ -10,7 +10,8 @@
         margin: 2.3cm 2.1cm 2.4cm 2.1cm;
         background: #fdfaf3;
         @top-left {
-            content: "{{ method_label }}";
+            /* im <style> wird &#39; nicht dekodiert, daher das typografische Zeichen */
+            content: "{{ method_label | replace("'", "’") }}";
             font-family: 'EB Garamond', 'DejaVu Serif', serif;
             font-size: 8.5pt;
             letter-spacing: 0.18em;

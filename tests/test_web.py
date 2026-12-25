@@ -109,7 +109,7 @@ def test_every_language_has_every_text():
 def test_pages_in_four_languages_and_security_headers(site):
     client = _client(site)
     for lang in i18n.LANGUAGES:
-        for path in ("", "tarot", "lalkitab", "jyotish", "cabinet", "impressum", "datenschutz", "agb", "widerruf"):
+        for path in ("", "tarot", "lalkitab", "jyotish", "numerology", "cabinet", "impressum", "datenschutz", "agb", "widerruf"):
             response = _get(client, f"/{lang}/{path}")
             assert response.status_code == 200, (lang, path)
             assert "script-src" not in response.headers["Content-Security-Policy"]
@@ -622,3 +622,128 @@ def test_jyotish_incomplete_answer_counts_as_failure(jyotish_site):
     service._last_check.clear()
     assert _get(client, f"/de/reading/{reading_id}/status").get_json()["status"] == "failed"
     assert _get(client, f"/de/reading/{reading_id}").status_code == 200
+
+
+# --- Zahlen ---------------------------------------------------------------------
+
+# Beispiel des Buchs: die Wörter ergeben 18 und 25, der ganze Name 16
+PERSON = {"name": "Lloyd George", "birth_date": "1990-01-02"}
+
+
+@pytest.fixture()
+def numbers_site(site, monkeypatch):
+    site.prompts = []
+
+    def teaser(birth_data, block):
+        site.prompts.append((birth_data, [block]))
+        return f"Erster Blick ins Buch auf {birth_data['language']}"
+
+    def report(birth_data, blocks):
+        if site.broken:
+            raise ValueError("unvollständig")
+        site.prompts.append((birth_data, blocks))
+        return {
+            "title": "Ein Name, ein Buch", "summary": "Eins.\nZwei.", "key_points": ["A"],
+            "texts": {b["id"]: {"translation": f"Übersetzt {b['id']}", "for_you": "<script>x</script>"} for b in blocks},
+        }
+
+    def pdf(path, *args):
+        with open(path, "wb") as f:
+            f.write(b"%PDF-1.4")
+
+    monkeypatch.setattr(claude_service, "generate_numerology_teaser", teaser)
+    monkeypatch.setattr(claude_service, "generate_numerology_report", report)
+    monkeypatch.setattr(pdf_generator, "generate_numerology_pdf", pdf)
+    monkeypatch.setattr(Config, "REPORT_PRICE_EUR", "9.99")
+    monkeypatch.setattr(Config, "NUMEROLOGY_PRICE_EUR", "")
+    return site
+
+
+def _numbers(client, lang="de", **changes):
+    return _post(client, f"/{lang}/numerology", **{**PERSON, **changes})
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"name": "Анна"}, "error_name"),
+    ({"name": ""}, "error_name"),
+    ({"birth_date": "1850-01-01"}, "error_birth_date"),
+    ({"birth_date": "gestern"}, "error_birth_date"),
+])
+def test_wrong_name_or_date_is_explained_and_kept_in_the_form(numbers_site, changes, message):
+    response = _numbers(_client(numbers_site), **changes)
+    page = response.get_data(as_text=True)
+    assert response.status_code == 422 and i18n.t("de", message) in page
+    assert f'value="{changes.get("name", PERSON["name"])}"' in page
+
+
+@pytest.mark.parametrize("lang", i18n.LANGUAGES)
+def test_free_page_shows_the_calculation_and_only_the_birth_number(numbers_site, lang):
+    client = _client(numbers_site)
+    reading_id = _horoscope_id(_numbers(client, lang=lang))
+    response = _get(client, f"/{lang}/reading/{reading_id}")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "Lloyd George, 02.01.1990" in page and "9 + 7 = 16, 1 + 6 = 7" in page
+    assert page.count("<small>") == 11                      # ein Wert je Buchstabe
+    assert "The number 2 stands in symbolism" in page
+    assert i18n.t(lang, "num_buy_text")[:40] in page
+    # Texte zu Name, zusammengesetzten Zahlen und Glück gibt es erst im bezahlten Bericht
+    assert "love change and travel" not in page and "Venus" not in page and "muddle" not in page
+    assert "materialism striving" not in page and "shades of green" not in page
+    assert not numbers_site.prompts
+    assert _get(_client(numbers_site), f"/{lang}/reading/{reading_id}").status_code == 404
+
+
+def test_numbers_teaser_sends_neither_name_nor_date(numbers_site):
+    client = _client(numbers_site)
+    reading_id = _horoscope_id(_numbers(client, lang="ru"))
+    response = _post(client, f"/ru/reading/{reading_id}/teaser")
+    assert response.get_json()["text"] == "Erster Blick ins Buch auf Russisch"
+    birth_data, blocks = numbers_site.prompts[0]
+    assert birth_data == {"language": "Russisch"}
+    assert [b["id"] for b in blocks] == ["birth"] and len(blocks[0]["quotes"]) == 2
+
+
+def test_numbers_purchase_report_pdf_cabinet_and_export(numbers_site):
+    client = _client(numbers_site)
+    reading_id = _horoscope_id(_numbers(client))
+    assert _buy(client, reading_id).status_code == 303
+    assert numbers_site.sessions[0]["price_eur"] == "9.99"
+    assert "Numbers" in numbers_site.sessions[0]["product_name"]
+    numbers_site.paid = True
+    service._last_check.clear()
+    assert _get(client, f"/de/reading/{reading_id}/status").get_json()["status"] == "ready"
+
+    sent = json.dumps(numbers_site.prompts, ensure_ascii=False)
+    for private in ("Lloyd", "George", "LLOYD", "1990", "02.01"):
+        assert private not in sent, private
+
+    page = _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
+    assert "Ein Name, ein Buch" in page and "Übersetzt compound_18" in page
+    # Zitate und Fundstellen kommen aus dem Buch, nicht vom Modell
+    assert "Cheiro&#39;s Book of Numbers, S. 81–82" in page and "materialism striving" in page
+    assert "drops of blood" not in page and "[…]" in page
+    assert "<script>x" not in page
+    pdf_file = _get(client, f"/de/reading/{reading_id}/pdf")
+    assert pdf_file.data.startswith(b"%PDF") and "numbers.pdf" in pdf_file.headers["Content-Disposition"]
+    cabinet = _get(client, "/de/cabinet").get_data(as_text=True)
+    assert f"{i18n.t('de', 'service_numerology')} · 02.01.1990" in cabinet
+    assert _get(client, f"/en/reading/{reading_id}").status_code == 200
+
+    other = _client(numbers_site)
+    token = store.create_login_token("kunde@example.org")
+    _post(other, f"/de/login/{token}", csrf=_csrf(other))
+    entry = _get(other, "/de/export").get_json()["readings"][0]
+    assert entry["service"] == "numerology" and entry["birth"] == PERSON
+
+
+def test_changing_the_name_keeps_one_reading(numbers_site):
+    client = _client(numbers_site)
+    reading_id = _horoscope_id(_numbers(client))
+    store.update_reading(reading_id, teaser="alt")
+    assert 'value="Lloyd George"' in _get(client, f"/de/numerology?r={reading_id}").get_data(as_text=True)
+    assert _horoscope_id(_numbers(client, r=reading_id, name="Jane Smith")) == reading_id
+    assert store.get_reading(reading_id)["teaser"] is None
+    stranger = _client(numbers_site)
+    assert "Jane" not in _get(stranger, f"/de/numerology?r={reading_id}").get_data(as_text=True)
+    assert _horoscope_id(_numbers(stranger, r=reading_id)) != reading_id

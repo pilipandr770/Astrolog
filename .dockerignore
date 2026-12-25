@@ -14,3 +14,5 @@ tests/
 # YAML-Dateien selbst (docs/lal_kitab_rules.yaml, docs/lal_kitab_rin.yaml)
 # werden NICHT ausgeschlossen, die lädt lal_kitab.py zur Laufzeit.
 docs/lal_kitab_source/
+docs/jyotish_source/
+docs/numerology_source/

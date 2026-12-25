@@ -21,7 +21,7 @@ from flask import (
 
 from app.config import Config
 from app.services import tarot
-from app.web import horoscope, i18n, jyotish, mail, service, store
+from app.web import horoscope, i18n, jyotish, mail, numerology, service, store
 
 logger = logging.getLogger(__name__)
 web = Blueprint("web", __name__)
@@ -227,6 +227,43 @@ def _birth_page(lang: str, kind: str):
     return redirect(url_for("web.reading", lang=lang, reading_id=reading_id), code=303)
 
 
+# --- Zahlen -------------------------------------------------------------------
+
+def _number_form(reading_id: str, values, error: str = "", status: int = 200):
+    return render_template(
+        "numerology_form.html", r=reading_id, values=values, error=error,
+        alphabet=numerology.alphabet(), today=date.today().isoformat(),
+    ), status
+
+
+@web.route(f"/{LANG}/numerology", methods=["GET", "POST"], endpoint="numerology")
+def _numerology_page(lang):
+    if request.method == "GET":
+        existing = _editable(request.args.get("r", ""), numerology.SERVICE)
+        return _number_form(existing["id"], horoscope.data_of(existing)) if existing else _number_form("", {})
+
+    reading_id = request.form.get("r", "")
+
+    def again(key: str, status: int):
+        return _number_form(reading_id, request.form, key, status)
+
+    if not _csrf_ok():
+        return again("error_session", 400)
+    try:
+        data = json.dumps(numerology.check_input(request.form), ensure_ascii=False)
+    except horoscope.InputError as error:
+        return again(error.args[0], 422)
+
+    if _editable(reading_id, numerology.SERVICE):
+        store.update_reading(reading_id, data=data, lang=lang, teaser=None)
+    else:
+        if not store.hit(f"new:{_visitor()}", 30):
+            return again("error_limit", 429)
+        reading_id = store.create_horoscope(lang, numerology.SERVICE, data)
+    _remember(reading_id)
+    return redirect(url_for("web.reading", lang=lang, reading_id=reading_id), code=303)
+
+
 # --- Legung -------------------------------------------------------------------
 
 @web.get(f"/{LANG}/tarot")
@@ -302,6 +339,14 @@ def reading(lang, reading_id):
             timeline=jyotish.timeline(item, (result or {}).get("today") or date.today().isoformat()),
             price=_price(lang, item["service"]), sales_open=service.sales_open(),
             error=request.args.get("error", ""),
+        )
+    if item["service"] == numerology.SERVICE:
+        return render_template(
+            "numerology.html", reading=item, person=horoscope.data_of(item),
+            born=horoscope.birth_day(horoscope.data_of(item)),
+            book=numerology.present(result or numerology.analyze(item), lang), ready=bool(result),
+            free_quotes=numerology.FREE_QUOTES, price=_price(lang, item["service"]),
+            sales_open=service.sales_open(), error=request.args.get("error", ""),
         )
     if item["service"] == horoscope.SERVICE:
         title, report = horoscope.report_parts(result["markdown"]) if result else ("", None)
@@ -379,7 +424,9 @@ def pdf(lang, reading_id):
     path = service.pdf_path(item["id"])
     if item["status"] != "ready" or not os.path.exists(path):
         abort(404)
-    name = {horoscope.SERVICE: "horoscope.pdf", horoscope.JYOTISH: "jyotish.pdf"}.get(item["service"], "tarot.pdf")
+    name = {
+        horoscope.SERVICE: "horoscope.pdf", horoscope.JYOTISH: "jyotish.pdf", numerology.SERVICE: "numbers.pdf",
+    }.get(item["service"], "tarot.pdf")
     return send_file(path, mimetype="application/pdf", as_attachment=True, download_name=name)
 
 
@@ -392,7 +439,7 @@ def _cabinet(lang: str, **extra):
     readings = store.readings_of(user["id"] if user else None, session.get("readings", []))
     for item in readings:
         item["title"] = item["question"]
-        if item["service"] in horoscope.SERVICES:
+        if item["service"] in (*horoscope.SERVICES, numerology.SERVICE):
             day = horoscope.birth_day(horoscope.data_of(item))
             item["title"] = f"{i18n.t(lang, 'service_' + item['service'])} · {day}"
     return render_template(
@@ -461,6 +508,9 @@ def _exported(r: dict) -> dict:
     if r["service"] in horoscope.SERVICES:
         data = horoscope.data_of(r)
         entry["birth"] = {key: data[key] for key in ("birth_date", "birth_time", "birth_place")}
+    elif r["service"] == numerology.SERVICE:
+        data = horoscope.data_of(r)
+        entry["birth"] = {key: data[key] for key in ("name", "birth_date")}
     else:
         entry["question"] = r["question"]
         entry["cards"] = [
@@ -517,7 +567,7 @@ def legal(lang, page):
     return render_template(
         f"legal_{page}.html", done=done, notice=notice,
         operator=Config.LEGAL_OPERATOR, tax_note=Config.LEGAL_TAX_NOTE, mail_ready=mail.is_configured(), draft=not Config.WEB_SALES_ENABLED, price=_price(lang),
-        horoscope_price=_price(lang, horoscope.SERVICE),
+        horoscope_price=_price(lang, horoscope.SERVICE), numerology_price=_price(lang, numerology.SERVICE),
     ), code
 
 

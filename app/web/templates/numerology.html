@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ t('num_title') }}{% endblock %}
+
+{% macro quotes(list) %}
+  {% for quote in list %}
+  <figure class="quote">
+    <blockquote lang="en">{{ quote.text }}</blockquote>
+    <figcaption><a href="{{ quote.url }}" rel="noopener" target="_blank">{{ quote.ref }}</a></figcaption>
+  </figure>
+  {% endfor %}
+{% endmacro %}
+
+{% block main %}
+<section class="cloth table-page">
+  <h1>{{ book.title or t('num_result_title') }}</h1>
+  <p class="lead">{{ person.name }}, {{ born }}</p>
+  {% if reading.status == 'drawn' %}
+  <p class="book"><a href="{{ url_for('web.numerology', lang=lang, r=reading.id) }}">{{ t('change_data') }}</a></p>
+  {% endif %}
+
+  <div class="name-words">
+    {% for word in book.words %}
+    <div>
+      <ul class="letters" aria-label="{{ word.word }}">
+        {% for letter, value in word.letters %}<li>{{ letter }}<small>{{ value }}</small></li>{% endfor %}
+      </ul>
+      <p>{{ word.total }}{% if word.total > 9 %}: {{ word.steps }}{% endif %}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="medals">
+    <figure><strong>{{ book.birth_number }}</strong><figcaption>{{ t('num_birth_number') }}</figcaption></figure>
+    <figure><strong>{{ book.name_number }}</strong><figcaption>{{ t('num_name_number') }}</figcaption></figure>
+  </div>
+</section>
+
+<section class="paper report">
+  {% if ready %}
+  <p><a class="button" href="{{ url_for('web.pdf', lang=lang, reading_id=reading.id) }}">{{ t('btn_pdf') }}</a></p>
+  <p class="muted">{{ t('num_about') }}</p>
+  {% endif %}
+  <h2>{{ t('num_calc_title') }}</h2>
+  <p>{{ book.calc_birth }}</p>
+  {% if book.calc_full %}<p>{{ book.calc_full }}</p>{% endif %}
+  <p class="muted">{{ t('num_alphabet_source') }}</p>
+  {% if not ready and book.compounds %}<p>{{ t('num_compounds_line').format(list=book.compounds) }}</p>{% endif %}
+</section>
+
+{% if ready %}
+  <section class="paper report">
+    {% for section in book.sections %}
+      <h2>{{ section.heading }}</h2>
+      {% for line in section.facts %}<p>{{ line }}</p>{% endfor %}
+      {{ quotes(section.quotes) }}
+      {% if section.note %}<p class="muted">{{ section.note }}</p>{% endif %}
+      {% if section.translation %}
+        <h4>{{ t('translation_title') }}</h4>
+        <p class="lines">{{ section.translation }}</p>
+        <h4>{{ t('meaning_title') }}</h4>
+        <p>{{ section.for_you }}</p>
+      {% endif %}
+    {% endfor %}
+
+    <h2>{{ t('summary_title') }}</h2>
+    {% for paragraph in book.summary %}<p>{{ paragraph }}</p>{% endfor %}
+    <ul>{% for point in book.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+  </section>
+
+{% elif reading.status in ('paid', 'generating', 'failed') %}
+  <section class="paper" data-status-url="{{ url_for('web.status', lang=lang, reading_id=reading.id) }}" data-status="{{ reading.status }}">
+    <h2>{{ t('generating_title') }}</h2>
+    <p role="status">{{ t('failed_text') if reading.status == 'failed' else t('num_generating_text') }}</p>
+  </section>
+
+{% else %}
+  {% set birth = book.sections[0] %}
+  <section class="paper report">
+    <h2>{{ birth.heading }}</h2>
+    {% for line in birth.facts %}<p>{{ line }}</p>{% endfor %}
+    {{ quotes(birth.quotes[:free_quotes]) }}
+    {% if reading.teaser %}
+      <p class="teaser">{{ reading.teaser }}</p>
+    {% else %}
+      <p class="teaser" role="status" data-teaser-url="{{ url_for('web.teaser', lang=lang, reading_id=reading.id) }}"
+         data-csrf="{{ csrf_token() }}" data-failed="{{ t('num_teaser_unavailable') }}">{{ t('num_teaser_loading') }}</p>
+    {% endif %}
+  </section>
+
+  {% set buy_text = 'num_buy_text' %}
+  {% include "_buy.html" %}
+{% endif %}
+{% endblock %}

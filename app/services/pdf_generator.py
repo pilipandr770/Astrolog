@@ -183,6 +183,23 @@ def generate_jyotish_book_pdf(
     )
 
 
+def generate_numerology_pdf(output_path: str, meta: dict, book: dict, labels: dict):
+    """
+    Zahlen-Bericht der Website: book aus app.web.numerology.present(); meta sind
+    Name und Geburtsdatum, labels die festen Texte der Sprache.
+    """
+    return _render(
+        "numerology_book_report.html",
+        output_path,
+        method_label="Cheiro's Book of Numbers",
+        title=book["title"],
+        birth_data=meta,
+        chart_svg=None,
+        book=book,
+        labels=labels,
+    )
+
+
 def generate_tarot_report_pdf(output_path: str, question: str, spread: list, reading: dict, about: str):
     """
     spread — aus app.services.tarot.spread() (Karte, Buchzitat, Bild);

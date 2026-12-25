@@ -1,5 +1,5 @@
 """
-Ablauf einer Bestellung auf der Website (Tarot-Legung oder Horoskop): Kostprobe,
+Ablauf einer Bestellung auf der Website (Tarot-Legung, Horoskop oder Zahlen): Kostprobe,
 Bezahlung, Text, PDF.
 
 claude_service, stripe_service und pdf_generator werden erst beim Aufruf
@@ -13,7 +13,7 @@ import time
 
 from app.config import Config
 from app.services import tarot
-from app.web import horoscope, i18n, jyotish, mail, store
+from app.web import horoscope, i18n, jyotish, mail, numerology, store
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,7 @@ CHECKOUT_LIFETIME_SECONDS = 26 * 3600     # Stripe-Checkout verfällt nach 24 h
 UNPAID_KEPT_SECONDS = 7 * 24 * 3600
 PRODUCT_NAMES = {
     "tarot": "product_name", horoscope.SERVICE: "horoscope_product_name", horoscope.JYOTISH: "jyotish_product_name",
+    numerology.SERVICE: "num_product_name",
 }
 _last_check: dict[str, float] = {}
 
@@ -44,6 +45,8 @@ def sales_open() -> bool:
 
 
 def price_eur(service: str) -> str:
+    if service == numerology.SERVICE:
+        return Config.NUMEROLOGY_PRICE_EUR or Config.REPORT_PRICE_EUR
     return Config.REPORT_PRICE_EUR if service in horoscope.SERVICES else Config.TAROT_PRICE_EUR
 
 
@@ -78,6 +81,8 @@ def teaser(reading: dict) -> str:
         text = horoscope.teaser(reading, LANGUAGE_NAMES[reading["lang"]])
     elif reading["service"] == horoscope.JYOTISH:
         text = jyotish.teaser(reading, LANGUAGE_NAMES[reading["lang"]])
+    elif reading["service"] == numerology.SERVICE:
+        text = numerology.teaser(reading, LANGUAGE_NAMES[reading["lang"]])
     else:
         first = _spread_for_model(reading)[0]
         text = claude_service.generate_tarot_teaser(_language(reading), reading["question"], first)
@@ -155,6 +160,8 @@ def generate(reading_id: str) -> bool:
             result = horoscope.make_report(reading, LANGUAGE_NAMES[reading["lang"]], pdf_path(reading_id))
         elif reading["service"] == horoscope.JYOTISH:
             result = jyotish.make_report(reading, LANGUAGE_NAMES[reading["lang"]], pdf_path(reading_id))
+        elif reading["service"] == numerology.SERVICE:
+            result = numerology.make_report(reading, LANGUAGE_NAMES[reading["lang"]], pdf_path(reading_id))
         else:
             result = _make_tarot_report(reading, pdf_path(reading_id))
     except Exception:

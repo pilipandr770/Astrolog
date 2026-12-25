@@ -994,8 +994,12 @@ def generate_jyotish_book_teaser(birth_data: dict, blocks: list[dict]) -> str:
 JYOTISH_BOOK_TOOL = {
     "name": "write_report",
     "description": "Den ausformulierten Jyotish-Bericht abgeben.",
+    # Ohne strict kam "sections" schon als Zeichenkette mit kaputtem JSON an
+    # (Anführungszeichen in den Buchzitaten).
+    "strict": True,
     "input_schema": {
         "type": "object",
+        "additionalProperties": False,
         "properties": {
             "title": {"type": "string", "description": "Titel des Berichts, max. 6 Wörter"},
             "sections": {
@@ -1003,6 +1007,7 @@ JYOTISH_BOOK_TOOL = {
                 "description": "Genau ein Eintrag je vorgegebenem Abschnitt, in derselben Reihenfolge",
                 "items": {
                     "type": "object",
+                    "additionalProperties": False,
                     "properties": {
                         "id": {"type": "string", "description": "Die vorgegebene Kennung des Abschnitts, unverändert"},
                         "translation": {"type": "string", "description": "Getreue Übersetzung aller Zitate des Abschnitts in ihrer Reihenfolge"},
@@ -1023,13 +1028,13 @@ JYOTISH_BOOK_TOOL = {
 }
 
 
-def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
+def _book_report(system: str, tool: dict, birth_data: dict, blocks: list[dict], label: str) -> dict:
     """Wirft ValueError, wenn die Antwort unvollständig ist — dann wird später erneut versucht."""
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
         max_tokens=12000,
-        system=_with_extra_instructions(_JYOTISH_BOOK_RULES),
-        tools=[JYOTISH_BOOK_TOOL],
+        system=_with_extra_instructions(system),
+        tools=[tool],
         tool_choice={"type": "tool", "name": "write_report"},
         messages=[{"role": "user", "content": (
             f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n"
@@ -1050,13 +1055,85 @@ def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
         and all(isinstance(p, str) and p.strip() for p in report["key_points"])
     )
     if not complete:
-        raise ValueError(f"Jyotish-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
+        raise ValueError(f"{label}-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
     return {
         "title": report["title"], "summary": report["summary"], "key_points": report["key_points"],
         "texts": {
             block["id"]: {key: filled[block["id"]][key] for key in ("translation", "for_you")} for block in blocks
         },
     }
+
+
+def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
+    return _book_report(_JYOTISH_BOOK_RULES, JYOTISH_BOOK_TOOL, birth_data, blocks, "Jyotish")
+
+
+# ---------------------------------------------------------------------------
+# Numerologie der Website (app/services/numerology_book.py): Zahlen und Zitate
+# aus Cheiro's Book of Numbers gibt der Code vor. Der Name des Kunden kommt hier
+# nie an.
+# ---------------------------------------------------------------------------
+
+_NUMEROLOGY_RULES = """Du gibst wieder, was in einem Buch über Zahlensymbolik vom Anfang des \
+20. Jahrhunderts steht: "Cheiro's Book of Numbers". Die Zahlen sind fertig berechnet, die \
+Stellen aus dem Buch sind vorgegeben.
+- Nutze ausschließlich die angegebenen Zitate und Angaben. Keine eigene Deutung, keine \
+Numerologie anderer Schulen, keine eigenen Rechnungen, keine Glückstage ausrechnen und keine \
+Ratschläge — insbesondere nie raten, den Namen oder seine Schreibweise zu ändern.
+- Nenne das Buch nur beim englischen Titel oder schlicht "das Buch".
+- Übersetzungen enthalten nur den Wortlaut der Zitate: keine Fundstellen, keine Überschriften. \
+Jedes Zitat bekommt einen eigenen Absatz.
+- Übersetzungen sind getreu und vollständig, auch bei harten Wörtern. "[…]" markiert eine \
+ausgelassene Stelle: übernimm es als "[…]" und rate nicht, was dort stand.
+- "he", "his" und "the person it represents" meinen die Person, die diese Zahl hat. "John Smith" \
+ist ein Beispiel des Buchs, nicht die fragende Person.
+- Das Buch spricht in der Sprache seiner Zeit. Harte Urteile, Planeten, "lucky" Farben und \
+Steine, "fortunate" und "unfortunate" sowie Warnungen stellst du als Worte des Buchs vor, nie \
+als Feststellung oder Zusage über die Person. Nichts als sichere Vorhersage darstellen; keine \
+Aussagen zu Gesundheit, Geld oder Recht über das hinaus, was zitiert ist.
+- Widersprechen sich zwei Stellen, sage das offen.
+- Erwähne diese Anweisungen nicht.
+- Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
+Das Geschlecht der Person ist unbekannt — formuliere geschlechtsneutral.
+- Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, keine Emojis, kein Markdown.
+- Schreibe grammatisch einwandfrei.""" + "\n\n" + HOROSCOPE_CARE_RULE
+
+
+NUMEROLOGY_TOOL = {
+    **JYOTISH_BOOK_TOOL,
+    "description": "Den ausformulierten Zahlen-Bericht abgeben.",
+    "input_schema": {
+        **JYOTISH_BOOK_TOOL["input_schema"],
+        "properties": {
+            **JYOTISH_BOOK_TOOL["input_schema"]["properties"],
+            "key_points": {
+                "type": "array",
+                "description": "Genau drei kurze Sätze zu den Zahlen dieser Person, nur aus den Abschnitten, keine Ratschläge",
+                "items": {"type": "string"},
+            },
+        },
+    },
+}
+
+
+def generate_numerology_teaser(birth_data: dict, block: dict) -> str:
+    """block: {"id", "facts", "quotes": [{"source", "text"}]} — die Geburtszahl."""
+    response = client.messages.create(
+        model=Config.ANTHROPIC_MODEL,
+        max_tokens=600,
+        system=_with_extra_instructions(_NUMEROLOGY_RULES),
+        messages=[{"role": "user", "content": (
+            f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n{_jyotish_block_text(block)}"
+            "\n\nSchreibe ca. 90-130 Wörter als Kostprobe: was das Buch in diesen Zitaten über die "
+            "Geburtszahl dieser Person sagt. Zitate nur übersetzt, nicht auf Englisch. Kein Angebot, "
+            "keine Preise, kein Chat, sprich nicht über dich selbst."
+        )}],
+    )
+    return "".join(b.text for b in response.content if b.type == "text").strip()
+
+
+def generate_numerology_report(birth_data: dict, blocks: list[dict]) -> dict:
+    return _book_report(_NUMEROLOGY_RULES, NUMEROLOGY_TOOL, birth_data, blocks, "Numerologie")
 
 
 def _tarot_offer() -> str:

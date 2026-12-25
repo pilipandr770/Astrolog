@@ -50,6 +50,8 @@ class Config:
         p.strip() for p in os.getenv("TAROT_PREVIEW_PHONES", "").split(",") if p.strip()
     )
     TAROT_PRICE_EUR = os.getenv("TAROT_PRICE_EUR") or REPORT_PRICE_EUR
+    # leer: wie ein Horoskop
+    NUMEROLOGY_PRICE_EUR = os.getenv("NUMEROLOGY_PRICE_EUR", "")
 
     # --- Website (web_app.py, app/web/) ---
     # Öffentliche Adresse; Zahlungs-Rücksprung und Login-Links werden NUR

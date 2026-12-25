@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ t('num_title') }}{% endblock %}
+
+{% block main %}
+<section class="cloth table-page">
+  <h1>{{ t('num_title') }}</h1>
+  <p class="lead">{{ t('num_lead') }}</p>
+
+  <div class="scene" data-tilt>
+    <div class="alphabet" role="img" aria-label="{{ t('num_alphabet_title') }}">
+      {% for value, letters in alphabet %}
+      <div>
+        <b>{{ value }}</b>
+        <ul>{% for letter in letters %}<li>{{ letter }}</li>{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="note">{{ t('num_alphabet_note') }}</p>
+
+  <form class="ask" method="post" action="{{ url_for('web.numerology', lang=lang) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="r" value="{{ r }}">
+    {% if error %}<p class="message" role="alert">{{ t(error) }}</p>{% endif %}
+
+    <label for="name">{{ t('num_name_label') }}</label>
+    <input id="name" name="name" required minlength="2" maxlength="120" autocomplete="name" placeholder="John Smith" aria-describedby="name-hint" value="{{ values.get('name', '') }}">
+    <p class="hint" id="name-hint">{{ t('num_name_hint') }}</p>
+
+    <label for="birth_date">{{ t('birth_date_label') }}</label>
+    <input id="birth_date" name="birth_date" type="date" required min="1900-01-01" max="{{ today }}" autocomplete="bday" value="{{ values.get('birth_date', '') }}">
+
+    <p class="hint">{{ t('num_privacy_hint') }} <a href="{{ url_for('web.legal', lang=lang, page='datenschutz') }}">{{ t('legal_privacy') }}</a></p>
+    <button class="button" type="submit">{{ t('num_btn') }}</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,620 @@
+# Нумерология: дословные цитаты из Cheiro's Book of Numbers.
+#
+# Источник: Cheiro (Count Louis Hamon, 1866-1936), Cheiro's Book of Numbers,
+# London: Herbert Jenkins, седьмой тираж. Скан:
+# https://archive.org/details/in.ernet.dli.2015.70770
+# Каждая цитата сверена с изображением страницы. Точки в конце предложений,
+# не пропечатавшиеся на скане, восстановлены. Номера страниц книжные.
+#
+# omit: точные куски текста о болезнях, ранах и смерти. Они показываются как
+# […] и не переводятся. Абзацы, которых нет в файле, не цитируются.
+#
+# periods: дни года ([месяц, день] с и по), в которые, по книге, качества числа
+# выражены сильнее. Где книга пишет «20th-27th», берётся 27-е.
+
+letters:  # с. 70: халдейский алфавит
+  A: 1
+  B: 2
+  C: 3
+  D: 4
+  E: 5
+  F: 8
+  G: 3
+  H: 5
+  I: 1
+  J: 1
+  K: 2
+  L: 3
+  M: 4
+  N: 5
+  O: 7
+  P: 8
+  Q: 1
+  R: 2
+  S: 3
+  T: 4
+  U: 6
+  V: 6
+  W: 6
+  X: 5
+  Y: 1
+  Z: 7
+
+numbers:
+  1:
+    pages: [37, 38]
+    periods: [[[7, 21], [8, 28]], [[3, 21], [4, 28]]]
+    character:
+      - >-
+        The number 1 stands in this symbolism for the Sun. It is the
+        beginning—that by which all the rest of the nine numbers were created.
+        The basis of all numbers is one—the basis of all life is one. This
+        number represents all that is creative, individual, and positive.
+        Without going into further details, a person born under the Birth number
+        of 1, or any of its series, has the underlying principles of being in
+        his or her work creative, inventive, strongly individual, definite in
+        his or her views, and in consequence more or less obstinate and
+        determined in all they as individuals undertake.
+      - >-
+        Number 1 people are ambitious, they dislike restraint, they always rise
+        in whatever their profession or occupation may be. They desire to become
+        the heads of whatever their businesses are, and as departmental chiefs
+        they keep their authority and make themselves respected and "looked up
+        to" by their subordinates.
+    luck:
+      - >-
+        The days of the week most fortunate for number 1 persons are Sunday and
+        Monday, and especially so if one of their "own numbers" should also fall
+        on that day, such as the 1st, 10th, 19th, or 28th.
+      - >-
+        The most fortunate colours for persons born under the number 1 are all
+        shades of gold, yellows and bronze to golden brown. Their "lucky" jewels
+        are the topaz, amber, yellow diamond and all stones of these colours.
+
+  2:
+    pages: [40, 41]
+    periods: [[[6, 20], [7, 27]]]
+    character:
+      - >-
+        The number 2 stands in symbolism for the Moon. It has the feminine
+        attributes of the Sun, and, for this reason alone, although number 1 and
+        number 2 people are decidedly opposite in their characters, their
+        vibrations are harmonious and they make good combinations.
+      - >-
+        Number 2 persons are gentle by nature, imaginative, artistic, and
+        romantic. Like the number 1 people, they are also inventive, but they are
+        not as forceful in carrying out their ideas. Their qualities are more on
+        the mental than the physical plane and they are seldom as strong
+        physically as those born under the number 1.
+      - >-
+        The chief faults they should guard against are—being restless and
+        unsettled, lack of continuity in their plans and ideas, and lack of
+        self-confidence. They are also inclined to be oversensitive, and too
+        easily get despondent and melancholy if they are not in happy
+        surroundings.
+    luck:
+      - >-
+        The days of the week more fortunate or "lucky" for them are Sunday,
+        Monday, and Friday (the reason Friday is favourable in this case is that
+        it is governed by Venus).
+      - >-
+        For "lucky" colours they should wear all shades of green, from the
+        darkest to the lightest, also cream and white, but as far as possible
+        they should avoid all dark colours, especially black, purple, and dark
+        red. Their "lucky" stones and jewels are pearls, moonstones, pale green
+        stones.
+    omit:
+      - " and they are seldom as strong physically as those born under the number 1"
+      - ", and too easily get despondent and melancholy if they are not in happy surroundings"
+
+  3:
+    pages: [43, 44]
+    periods: [[[2, 19], [3, 27]], [[11, 21], [12, 27]]]
+    character:
+      - >-
+        The number 3 stands in symbolism for the Planet Jupiter, a Planet which
+        plays a most important rôle both in Astrology and in all systems of
+        Numerology.
+      - >-
+        Number 3 people, like the number 1 individuals, are decidedly ambitious,
+        they are never satisfied by being in subordinate positions, their aim is
+        to rise in the world, to have control and authority over others. They are
+        excellent in the execution of commands, they love order and discipline in
+        all things, they readily obey orders themselves, but they also insist on
+        having their orders obeyed.
+      - >-
+        Their faults are that they are inclined to be dictatorial, to "lay down
+        the law" and to insist on carrying out their own ideas. For this reason,
+        although they are not quarrelsome, they succeed in making many enemies.
+        Number 3 people are singularly proud, they dislike being under an
+        obligation to others, they are also exceptionally independent, and chafe
+        under the least restraint.
+    luck:
+      - >-
+        The days of the week more "lucky" for them are Thursday, Friday, and
+        Tuesday, Thursday being the most important.
+      - >-
+        For "lucky" colours they should wear some shade of mauve, violet, or
+        purple, or some touch of these colours should always be with them, also
+        in the rooms in which they live. Their "lucky" stone is the amethyst.
+
+  4:
+    pages: [46, 47]
+    periods: [[[6, 21], [8, 31]]]
+    character:
+      - >-
+        The number 4 stands in its symbolism for the Planet Uranus. It is
+        considered related to the Sun, number 1, and in occultism is written
+        as 4—1.
+      - >-
+        Number 4 people have a distinct character of their own. They appear to
+        view everything from an opposite angle to everyone else. In an argument
+        they will always take the opposite side, and although not meaning to be
+        quarrelsome, yet they bring about opposition and make a great number of
+        secret enemies who constantly work against them.
+      - >-
+        Their chief faults are that they are most highly strung and sensitive,
+        very easily wounded in their feelings, inclined to feel lonely and
+        isolated, and are likely to become despondent and melancholy unless they
+        have achieved success. As a rule they make few real friends, but to the
+        few they have, they are most devoted and loyal.
+    luck:
+      - >-
+        The days of the week more fortunate or "lucky" for them are Saturday,
+        Sunday, and Monday, especially so if their "own number" should fall on
+        one of these days, such as the 4th, 13th, 22nd, or 31st.
+      - >-
+        For "lucky" colours, they should wear what are called "half-shades,"
+        "half-tones," or "electric colours." "Electric blues" and greys seem to
+        suit them best of all. Their "lucky" stone is the sapphire, light or
+        dark.
+    omit:
+      - ", and are likely to become despondent and melancholy unless they have achieved success"
+
+  5:
+    pages: [49, 50]
+    periods: [[[5, 21], [6, 27]], [[8, 21], [9, 27]]]
+    character:
+      - >-
+        The number 5 stands in symbolism for the Planet Mercury, and is versatile
+        and mercurial in all its characteristics.
+      - >-
+        Number 5 people are mentally very highly strung. They live on their
+        nerves and appear to crave excitement. They are quick in thought and
+        decisions, and impulsive in their actions. They detest any plodding kind
+        of work and seem naturally to drift into all methods of making money
+        quickly. They have a keen sense of making money by inventions and new
+        ideas.
+      - >-
+        They have the most wonderful elasticity of character. They rebound
+        quickly from the heaviest blow, nothing seems to affect them for very
+        long, like their symbol, quicksilver, which Mercury represents, the
+        blows of Fate leave no indentations on their character.
+      - >-
+        Their greatest drawback is that they exhaust their nervous strength to
+        such an extent that they often fall victims to nervous breakdowns of the
+        worst kind, and under any mental tension they easily become irritable and
+        quick-tempered, unable to "suffer fools gladly."
+    luck:
+      - >-
+        The days of the week more fortunate or "lucky" for them are Wednesday
+        and Friday, especially if their "own number" falls on one of these days.
+      - >-
+        Their "lucky" colours are all shades of light grey, white, and glistening
+        materials. Their "lucky" stone is the diamond, and all glittering or
+        shimmering things, also ornaments made of platinum or silver.
+    omit:
+      - " to such an extent that they often fall victims to nervous breakdowns of the worst kind"
+
+  6:
+    pages: [52, 53]
+    periods: [[[4, 20], [5, 27]], [[9, 21], [10, 27]]]
+    character:
+      - >-
+        The number 6 stands in symbolism for the Planet Venus.
+      - >-
+        As a rule all number 6 people are extremely magnetic; they attract others
+        to them, and they are loved and often worshipped by those under them.
+        They are very determined in carrying out their plans, and may, in fact,
+        be deemed obstinate and unyielding, except when they themselves become
+        deeply attached: in such a case they become devoted slaves to those they
+        love.
+      - >-
+        They lean to the romantic and ideal in all matters of the affections. In
+        some ways they take very strongly after the supposed qualities of Venus,
+        in that they love beautiful things, they make most artistic homes, are
+        fond of rich colours, also paintings, statuary, and music.
+      - >-
+        When roused by anger they will brook no opposition, and will fight to the
+        death for whatever person or cause they espouse, or out of their sense of
+        duty.
+    luck:
+      - >-
+        Their most important days in the week are Tuesdays, Thursdays, and
+        Fridays.
+      - >-
+        Their "lucky" colours are all shades of blue, from the lightest to the
+        darkest, also all shades of rose or pink, but they should avoid wearing
+        black or dark purple. Their "lucky" stone is especially the turquoise.
+        Emeralds are also "lucky" for the number 6 people.
+    omit:
+      - " to the death"
+
+  7:
+    pages: [55, 56]
+    periods: [[[6, 21], [7, 27]]]
+    character:
+      - >-
+        The number 7 stands in symbolism for the Planet Neptune.
+      - >-
+        People born under the number 7, namely, on the 7th, 16th, or 25th of any
+        month, are very independent, original, and have strongly marked
+        individuality. At heart they love change and travel, being restless in
+        their natures.
+      - >-
+        They often make extremely good writers, painters, or poets, but in
+        everything they do, they sooner or later show a peculiar philosophical
+        outlook on life that tinges all their work. As a class they care little
+        about the material things of life, they often become rich by their
+        original ideas or methods of business, but if they do they are just as
+        likely to make large donations from their wealth to charities or
+        institutions.
+      - >-
+        These people usually have remarkable dreams and a great leaning to
+        occultism, they have the gift of intuition, clairvoyance, and a peculiar
+        quieting magnetism of their own that has great influence over others.
+    luck:
+      - >-
+        The days of the week more fortunate or "lucky" for them are the same as
+        for the number 2 people, namely, Sunday and Monday.
+      - >-
+        Their "lucky" colours are all shades of green, pale shades, also white
+        and yellow, and they should avoid all heavy dark colours as much as
+        possible. Their "lucky" stones are moonstones, "cat's-eyes," and pearls.
+
+  8:
+    pages: [58, 59]
+    periods: [[[12, 21], [2, 26]]]
+    character:
+      - >-
+        The number 8 stands in symbolism for the Planet Saturn.
+      - >-
+        These people are invariably much misunderstood in their lives, and
+        perhaps for this reason they feel intensely lonely at heart. They have
+        deep and very intense natures, great strength of individuality, they
+        generally play some important rôle on life's stage, but usually one which
+        is fatalistic, or as the instrument of Fate for others.
+      - >-
+        They often appear cold and undemonstrative, though in reality they have
+        warm hearts towards the oppressed of all classes, but they hide their
+        feelings and allow people to think just what they please.
+      - >-
+        These number 8 people are either great successes or great failures, there
+        appears to be no happy medium in their case. If ambitious, they generally
+        aim for public life or government responsibility of some kind, and often
+        hold very high positions involving great sacrifice on their part.
+    luck:
+      - >-
+        Saturday is therefore their most important day, but on account of the
+        number 4 having influence on a Sunday and in a secondary way on a Monday,
+        the number 8 people will find Saturday, Sunday, and Monday their most
+        important days.
+      - >-
+        The "lucky" colours for people born under the 8 are all shades of dark
+        grey, black, dark blue, and purple. Their "lucky" stones are the amethyst
+        and the dark-toned sapphire, also the black pearl or the black diamond.
+
+  9:
+    pages: [64, 65]
+    periods: [[[3, 21], [4, 26]], [[10, 21], [11, 27]]]
+    character:
+      - >-
+        The number 9 stands in symbolism for the Planet Mars.
+      - >-
+        Number 9 persons are fighters in all they attempt in life. They usually
+        have difficult times in their early years, but generally they are, in the
+        end, successful by their grit, strong will, and determination. In
+        character, they are hasty in temper, impulsive, independent, and desire
+        to be their own masters.
+      - >-
+        When the number 9 is noticed to be more than usually dominant in the
+        dates and events of their lives they will be found to make great enemies,
+        to cause strife and opposition wherever they may be, and they are often
+        wounded or killed either in warfare or in the battle of life.
+      - >-
+        They have great courage and make excellent soldiers or leaders in any
+        cause they espouse.
+      - >-
+        They are resourceful and excellent in organisation, but they must have
+        the fullest control, if not, they lose heart and stand aside and let
+        things go to pieces.
+    luck:
+      - >-
+        Their most important days in the week are Tuesday, Thursday, and Friday,
+        but more especially Tuesday (called Mars Day).
+      - >-
+        The "lucky" colours for persons born under the number 9 are all shades of
+        crimson or red, also all rose tones and pink. Their "lucky" stones are
+        the ruby, garnet, and bloodstone.
+    omit:
+      - ", and they are often wounded or killed either in warfare or in the battle of life"
+
+# Составные числа имени, с. 80-85. Выше 52 книга не идёт.
+compounds:
+  10:
+    pages: [80]
+    text: >-
+      Symbolised as the "Wheel of Fortune." It is a number of honour, of faith
+      and self-confidence, of rise and fall, one's name will be known for good or
+      evil, according to one's desires, it is a fortunate number in the sense
+      that one's plans are likely to be carried out.
+  11:
+    pages: [80]
+    text: >-
+      This is an ominous number to occultists. It gives warning of hidden
+      dangers, trial, and treachery from others. It has a symbol of "a Clenched
+      Hand," and "a Lion Muzzled," and of a person who will have great
+      difficulties to contend against.
+  12:
+    pages: [80]
+    text: >-
+      The symbolism of this number is suffering and anxiety of mind. It is also
+      indicated as "the Sacrifice" or "the Victim" and generally foreshadows one
+      being sacrificed for the plans or intrigues of others.
+  13:
+    pages: [80]
+    text: >-
+      This is a number indicating change of plans, place, and such-like, and is
+      not unfortunate, as is generally supposed. In some of the ancient writings
+      it is said, "He who understands the number 13 will be given power and
+      dominion." It is symbolised by the picture of "a Skeleton" or "Death," with
+      a scythe reaping down men, in a field of new-grown grass where young faces
+      and heads appear cropping up on every side. It is a number of upheaval and
+      destruction. It is a symbol of "Power" which if wrongly used will wreak
+      destruction upon itself. It is a number of warning of the unknown or
+      unexpected, if it becomes a "compound" number in one's calculations.
+    omit:
+      - " It is symbolised by the picture of \"a Skeleton\" or \"Death,\" with a scythe reaping down men, in a field of new-grown grass where young faces and heads appear cropping up on every side."
+  14:
+    pages: [80]
+    text: >-
+      This is a number of movement, combination of people and things, and danger
+      from natural forces, such as tempests, water, air, or fire. This number is
+      fortunate for dealings with money, speculation, and changes in business,
+      but there is always a strong element of risk and danger attached to it, but
+      generally owing to the actions and foolhardiness of others.
+    omit:
+      - ", and danger from natural forces, such as tempests, water, air, or fire"
+  15:
+    pages: [80, 81]
+    text: >-
+      This is a number of occult significance, of magic and mystery, but as a
+      rule it does not represent the higher side of occultism, its meaning being
+      that the persons represented by it will use every art of magic they can to
+      carry out their purpose. If associated with a good or fortunate single
+      number, it can be very lucky and powerful, but if associated with one of
+      the peculiar numbers, such as a 4 or an 8, the person it represents will
+      not scruple to use any sort of art, or even "black magic," to gain what he
+      or she desires. It is peculiarly associated with "good talkers," often with
+      eloquence, gifts of Music and Art and a dramatic personality, combined with
+      a certain voluptuous temperament and strong personal magnetism. For
+      obtaining money, gifts, and favours from others it is a fortunate number.
+  16:
+    pages: [81]
+    text: >-
+      This number has a most peculiar occult symbolism. It is pictured by "a
+      Tower Struck by Lightning from which a man is falling with a Crown on his
+      head." It is also called "the Shattered Citadel." It gives warning of some
+      strange fatality awaiting one, also danger of accidents and defeat of one's
+      plans.
+    omit:
+      - " some strange fatality awaiting one, also danger of accidents and"
+  17:
+    pages: [81]
+    text: >-
+      This is a highly spiritual number, and is expressed in symbolism by the
+      8-pointed Star of Venus: a symbol of "Peace and Love." It is also called
+      "the Star of the Magi" and expresses that the person it represents has
+      risen superior in spirit to the trials and difficulties of his life or his
+      career. It is considered a "number of immortality" and that the person's
+      name "lives after him."
+  18:
+    pages: [81, 82]
+    text: >-
+      This number has a difficult symbolism to translate. It is pictured as "a
+      rayed moon from which drops of blood are falling, a wolf and a hungry dog
+      are seen below catching the falling drops of blood in their opened mouths,
+      while still lower a crab is seen hastening to join them." It is symbolic of
+      materialism striving to destroy the spiritual side of the nature. It
+      generally associates a person with bitter quarrels, even family ones, also
+      with war, social upheavals, revolutions, and in some cases it indicates
+      making money and position through wars or by wars. It is, however, a
+      warning of treachery, deception by others, also danger from the elements,
+      such as storms, danger from water, fires and explosions.
+    omit:
+      - " It is pictured as \"a rayed moon from which drops of blood are falling, a wolf and a hungry dog are seen below catching the falling drops of blood in their opened mouths, while still lower a crab is seen hastening to join them.\""
+      - ", also danger from the elements, such as storms, danger from water, fires and explosions"
+  19:
+    pages: [82]
+    text: >-
+      This number is regarded as fortunate and extremely favourable. It is
+      symbolised as "the Sun" and is called "the Prince of Heaven." It is a
+      number promising happiness, success, esteem and honour, and promises
+      success in one's plans for the future.
+  20:
+    pages: [82]
+    text: >-
+      This number is called "the Awakening"; also "the Judgment." This number has
+      a peculiar interpretation: the awakening of new purpose, new plans, new
+      ambitions, the call to action, but for some great purpose, cause or duty.
+      It is not a material number and consequently is a doubtful one as far as
+      worldly success is concerned.
+  21:
+    pages: [82]
+    text: >-
+      This number is symbolised by the picture of "the Universe," and it is also
+      called "the Crown of the Magi." It is a number of advancement, honours,
+      elevation in life, and general success. It means victory after a long
+      fight, for "the Crown of the Magi" is only gained after long initiation and
+      tests of determination.
+  22:
+    pages: [82]
+    text: >-
+      This number is symbolised by "a Good Man blinded by the folly of others,
+      with a knapsack on his back full of Errors." In this picture he appears to
+      offer no defence against a ferocious tiger which is attacking him. It is a
+      warning number of illusion and delusion, a good person who lives in a
+      fool's paradise, a dreamer of dreams who awakens only when surrounded by
+      danger. It is also a number of false judgment owing to the influence of
+      others.
+  23:
+    pages: [82]
+    text: >-
+      This number is called "the Royal Star of the Lion." It is a promise of
+      success, help from superiors and protection from those in high places.
+  24:
+    pages: [83]
+    text: >-
+      This number is also fortunate; it promises the assistance and association
+      of those of rank and position with one's plans, it also denotes gain
+      through love and the opposite sex.
+  25:
+    pages: [83]
+    text: >-
+      This is a number denoting strength gained through experience, and benefits
+      obtained through observation of people and things. It is not deemed exactly
+      "lucky," as its success is given through strife and trials in the earlier
+      life.
+  26:
+    pages: [83]
+    text: >-
+      This number is full of the gravest warnings for the future. It foreshadows
+      disasters brought about by association with others, ruin, by bad
+      speculations, by partnerships, unions, and bad advice.
+  27:
+    pages: [83]
+    text: >-
+      This is a good number and is symbolised as "the Sceptre." It is a promise
+      of authority, power, and command. It indicates that reward will come from
+      the productive intellect, that the creative faculties have sown good seeds
+      that will reap a harvest. Persons with this "compound" number at their back
+      should carry out their own ideas and plans.
+  28:
+    pages: [83]
+    text: >-
+      This number is full of contradictions. It indicates a person of great
+      promise and possibilities who is likely to see all taken away from him
+      unless he carefully provides for the future. It indicates loss through
+      trust in others, opposition and competition in trade, danger of loss
+      through law, and the likelihood of having to begin life's road over and
+      over again.
+  29:
+    pages: [83]
+    text: >-
+      This number indicates uncertainties, treachery, and deception of others, it
+      foreshadows trials, tribulation, and unexpected dangers, unreliable
+      friends, and grief and deception caused by members of the opposite sex.
+  30:
+    pages: [83, 84]
+    text: >-
+      This is a number of thoughtful deduction, retrospection, and mental
+      superiority over one's fellows, but, as it seems to belong completely to
+      the mental plane, the persons it represents are likely to put all material
+      things on one side—not because they have to, but because they wish to do
+      so. For this reason it is neither fortunate nor unfortunate, for either
+      depends on the mental outlook of the person it represents. It can be all
+      powerful, but it is just as often indifferent according to the will or
+      desire of the person.
+  31:
+    pages: [84]
+    text: >-
+      This number is very similar to the preceding one, except that the person it
+      represents is even more self-contained, lonely, and isolated from his
+      fellows. It is not a fortunate number from a worldly or material
+      standpoint.
+  32:
+    pages: [84]
+    text: >-
+      This number has a magical power like the single 5, or the "compound"
+      numbers 14 and 23. It is usually associated with combinations of people or
+      nations. It is a fortunate number if the person it represents holds to his
+      own judgment and opinions, if not, his plans are likely to become wrecked
+      by the stubbornness and stupidity of others.
+  37:
+    pages: [84]
+    text: >-
+      This number has a distinct potency of its own. It is a number of good and
+      fortunate friendships in love, and in combinations connected with the
+      opposite sex. It is also good for partnerships of all kinds.
+  43:
+    pages: [84]
+    text: >-
+      This is an unfortunate number. It is symbolised by the signs of revolution,
+      upheaval, strife, failure, and prevention.
+  51:
+    pages: [85]
+    text: >-
+      This number has a very powerful potency of its own. It represents the
+      nature of the warrior, it promises sudden advancement in whatever one
+      undertakes, it is especially favourable for those in military or naval life
+      and for leaders in any cause. At the same time it threatens enemies,
+      danger, and the likelihood of assassination.
+    omit:
+      - ", danger, and the likelihood of assassination"
+
+# Эти числа книга отсылает к другому: «Has the same meaning as …» (с. 84-85)
+same_as:
+  33: 24
+  34: 25
+  35: 26
+  36: 27
+  38: 29
+  39: 30
+  40: 31
+  41: 32
+  42: 24
+  44: 26
+  45: 27
+  46: 37
+  47: 29
+  48: 30
+  49: 31
+  50: 32
+  52: 43
+
+rules:
+  most_used_name:
+    pages: [71]
+    text: >-
+      It is the most used Christian and Surname that must be added together to
+      give the Key-number, when the Surname is more used or more in evidence than
+      the Christian name, then it is taken to give the Key number.
+  single_and_compound:
+    pages: [73]
+    text: >-
+      The single number of a name, it must be remembered, represents the man or
+      woman as they appear to be. The "double" or "compound" number represents
+      the hidden forces that use the man or woman as their instrument.
+  agree:
+    pages: [87]
+    text: >-
+      If possible, make the Birth number and the number given by the Name agree,
+      the vibrations will then all be in harmony, and will give a greater promise
+      of success if the number is a favourable one.
+  disagree:
+    pages: [88]
+    text: >-
+      his Name and his Birth number would not be in vibration one to the other,
+      and there would always be a muddle or jumble in his affairs.
+  birth_first:
+    pages: [92]
+    text: >-
+      the reason I advise that the Birth number is the most important as the Key
+      to the main "fadic" number influencing the life is that in the first place
+      it is unalterable; secondly, it is related to the planet's influence at the
+      moment of birth.
+  birth_and_name:
+    pages: [92]
+    text: >-
+      The Birth number relates to the material side of life, the Name number to
+      the more occult or spiritual side of our existence.

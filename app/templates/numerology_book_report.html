@@ -1,0 +1,66 @@
+{% extends "report_base.html" %}
+
+{% block extra_css %}
+    /* Blocksatz reißt bei kurzen Zitaten große Lücken */
+    .interpretation p { text-align: left; }
+    .about { background: #f3e9d2; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 7pt 12pt; font-size: 10pt; }
+    .about p { margin: 0; }
+    .facts { color: #8a7a5c; font-size: 10pt; margin: 0 0 4pt 0; }
+    .quote { color: #6f6458; border-left: 2pt solid #c9a24a; padding-left: 8pt; margin: 0 0 6pt 0; }
+    .quote p { margin: 0; }
+    .quote .ref { font-size: 8.5pt; color: #a8905e; }
+    .label { font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #a8905e; margin: 6pt 0 0 0; page-break-after: avoid; }
+    .word { margin: 8pt 0; page-break-inside: avoid; }
+    .word span { display: inline-block; width: 18pt; margin: 0 2pt 3pt 0; border: 0.6pt solid #c9a24a; border-radius: 2pt; text-align: center; font-size: 13pt; line-height: 1.15; }
+    .word small { display: block; font-size: 9pt; color: #a93a28; }
+    .medals { margin-top: 12mm; font-size: 12pt; color: #d9c38f; }
+    .medals b { display: block; font-size: 30pt; font-weight: normal; color: #e9c465; }
+    .medals span { display: inline-block; width: 45mm; }
+{% endblock %}
+
+{% block cover_meta %}
+    <div class="birth">{{ birth_data.name }}<br>{{ birth_data.date }}</div>
+{% endblock %}
+
+{% block cover_chart %}
+    <div class="medals">
+        <span><b>{{ book.birth_number }}</b>{{ labels.num_birth_number }}</span>
+        <span><b>{{ book.name_number }}</b>{{ labels.num_name_number }}</span>
+    </div>
+{% endblock %}
+
+{% block body %}
+    <div class="interpretation">
+        <div class="about"><p>{{ labels.num_about }}</p></div>
+
+        <h2>{{ labels.num_calc_title }}</h2>
+        <p>{{ book.calc_birth }}</p>
+        {% for word in book.words %}
+        <div class="word">
+            {% for letter, value in word.letters %}<span>{{ letter }}<small>{{ value }}</small></span>{% endfor %}
+            {{ word.total }}{% if word.total > 9 %}: {{ word.steps }}{% endif %}
+        </div>
+        {% endfor %}
+        {% if book.calc_full %}<p>{{ book.calc_full }}</p>{% endif %}
+        <p class="facts">{{ labels.num_alphabet_source }}</p>
+
+        {% for section in book.sections %}
+        <h2>{{ section.heading }}</h2>
+        {% for line in section.facts %}<p class="facts">{{ line }}</p>{% endfor %}
+        {% for quote in section.quotes %}
+        <div class="quote"><p lang="en">{{ quote.text }}</p><p class="ref">{{ quote.ref }}</p></div>
+        {% endfor %}
+        {% if section.note %}<p class="facts">{{ section.note }}</p>{% endif %}
+        {% if section.translation %}
+        <p class="label">{{ labels.translation_title }}</p>
+        <p style="white-space: pre-line">{{ section.translation }}</p>
+        <p class="label">{{ labels.meaning_title }}</p>
+        <p>{{ section.for_you }}</p>
+        {% endif %}
+        {% endfor %}
+
+        <h2>{{ labels.summary_title }}</h2>
+        {% for paragraph in book.summary %}<p>{{ paragraph }}</p>{% endfor %}
+        <ul>{% for point in book.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+    </div>
+{% endblock %}

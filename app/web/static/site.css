@@ -196,6 +196,34 @@ img.reversed { transform: rotate(180deg); }
 .timeline svg { display: block; width: 100%; min-width: 34rem; height: auto; }
 .report tr.current td { background: #efe0b8; font-weight: 600; }
 
+/* Numerologie: die Buchstaben liegen als Plättchen auf dem Tisch, jedes mit seinem Wert */
+.alphabet { display: grid; grid-template-columns: repeat(8, minmax(0, 2.6rem)); justify-content: center; gap: .35rem; margin: 1.6rem auto .8rem; }
+.alphabet ul, .letters { margin: 0; padding: 0; list-style: none; }
+.alphabet ul { display: flex; flex-direction: column; gap: .35rem; }
+.alphabet b { display: block; text-align: center; font-size: 1.3rem; color: var(--yellow); }
+.alphabet li, .letters li { background: var(--paper); color: var(--ink); border-radius: 3px; box-shadow: 0 .25rem 0 #b9a87c, 0 .5rem .9rem rgba(5, 10, 25, .45); text-align: center; line-height: 1.1; }
+.alphabet li { padding: .45rem 0; font-weight: 600; }
+.table-page .scene .alphabet { transform: rotateX(var(--tilt-x, 24deg)) rotateY(var(--tilt-y, 0deg)); transition: transform .3s ease-out; }
+.name-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4rem 2.2rem; margin: 1.6rem auto; }
+.letters { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; }
+.letters li { width: 2.2rem; padding: .35rem 0 .25rem; font-size: 1.35rem; font-weight: 600; animation: place .5s ease-out both; }
+.letters small { display: block; font-size: .9rem; font-weight: 400; color: var(--red); }
+.letters li:nth-child(2) { animation-delay: .07s; }
+.letters li:nth-child(3) { animation-delay: .14s; }
+.letters li:nth-child(4) { animation-delay: .21s; }
+.letters li:nth-child(5) { animation-delay: .28s; }
+.letters li:nth-child(6) { animation-delay: .35s; }
+.letters li:nth-child(7) { animation-delay: .42s; }
+.letters li:nth-child(8) { animation-delay: .49s; }
+.letters li:nth-child(n+9) { animation-delay: .56s; }
+.name-words p { margin: .7rem 0 0; }
+/* lange Namen sollen auf dem Telefon in einer Zeile bleiben */
+@media (max-width: 30rem) { .letters { gap: .2rem; } .letters li { width: 1.75rem; font-size: 1.15rem; } }
+@keyframes place { from { opacity: 0; transform: translateY(-1.2rem) rotateX(70deg); } }
+.medals { display: flex; justify-content: center; gap: clamp(1.5rem, 8vw, 4rem); margin: 1.8rem 0 .5rem; }
+.medals figure { margin: 0; }
+.medals strong { display: flex; align-items: center; justify-content: center; width: 5.5rem; height: 5.5rem; margin: 0 auto .5rem; border-radius: 50%; border: 2px solid var(--yellow); box-shadow: inset 0 0 0 4px var(--cloth), inset 0 0 0 5px var(--yellow); font-size: 2.8rem; font-weight: 600; color: var(--yellow); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

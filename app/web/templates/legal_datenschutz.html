@@ -13,6 +13,7 @@
     <li>Tarot: deine Frage an die Karten und die gezogenen Karten, um die Legung zu erstellen.</li>
     <li>Horoskop: Geburtsdatum, Geburtszeit (falls bekannt) und Geburtsort, um die Karte zu berechnen und den
       Bericht zu erstellen.</li>
+    <li>Numerologie: dein Name und dein Geburtsdatum, um die Zahlen zu berechnen und den Bericht zu erstellen.</li>
     <li>Deine E-Mail-Adresse, um den Bericht zuzustellen und dich anzumelden.</li>
     <li>Zahlungsdaten verarbeitet Stripe. Wir sehen weder Karten- noch Kontonummern.</li>
     <li>Technische Daten beim Aufruf (IP-Adresse, Zeit) in den Server-Protokollen. Für Tageslimits speichern wir nur einen verkürzten Prüfwert der IP-Adresse.</li>
@@ -27,7 +28,9 @@
   <ul>
     <li>Anthropic (USA): schreibt die Texte. Übermittelt werden beim Tarot Frage und Karten, beim Lal-Kitab-
       Horoskop Geburtsdatum, Geburtszeit, Geburtsort und die berechneten Planetenstände, beim Jyotish-Horoskop
-      nur die daraus berechneten Stellungen und Perioden — nicht deine E-Mail-Adresse.</li>
+      nur die daraus berechneten Stellungen und Perioden, bei der Numerologie nur die berechneten Zahlen und
+      ob dein Geburtstag in einen im Buch genannten Zeitraum fällt, nicht dein Name und nicht dein Geburtsdatum.
+      Deine E-Mail-Adresse wird nicht übermittelt.</li>
     <li>OpenStreetMap Foundation (Großbritannien, Ortssuche „Nominatim“): Unser Server sendet den eingegebenen
       Geburtsort, um Koordinaten und Zeitzone zu finden. Deine IP-Adresse wird dabei nicht weitergegeben.</li>
     <li>Stripe: Zahlungsabwicklung.</li>
@@ -54,7 +57,8 @@
   <p>Beim Tarot schreibt eine KI die Übersetzung und den Bezug zu deiner Frage; die Zitate stammen wörtlich
     aus Waites Buch. Beim Horoskop werden die Planetenstände berechnet. Beim Lal-Kitab-Horoskop formuliert
     eine KI die Deutung nach diesem System; beim Jyotish-Horoskop stammen die Zitate wörtlich aus den
-    genannten Büchern, eine KI übersetzt und erklärt sie.
+    genannten Büchern, eine KI übersetzt und erklärt sie. Bei der Numerologie werden die Zahlen berechnet,
+    die Zitate stammen wörtlich aus „Cheiro’s Book of Numbers“, eine KI übersetzt und erklärt sie.
     Es findet keine Entscheidung mit rechtlicher Wirkung statt. Bitte nenne in deiner Frage keine
     Gesundheitsdaten und keine Namen anderer Personen.</p>
 </div>
