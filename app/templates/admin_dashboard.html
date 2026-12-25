@@ -1,48 +1,68 @@
 {% extends "admin_base.html" %}
 {% block title %}Übersicht{% endblock %}
+{% macro euro(cents) %}{{ "%.2f"|format(cents / 100) }} €{% endmacro %}
 {% block content %}
 <h1>Übersicht</h1>
 
 <div class="card">
-  <h2 style="margin-top:0;">Zahlungen</h2>
+  <h2 style="margin-top:0;">Umsatz</h2>
+  {% if error %}<p class="error">{{ error }}{% if book %} Unten steht der zuletzt gelesene Stand.{% endif %}</p>{% endif %}
+  {% if book %}
   <div class="stat-grid">
+    {% for label, part in [("Dieser Monat", book.month), ("Dieses Jahr", book.year), ("Insgesamt", book.all)] %}
     <div class="stat">
-      <div class="value">{{ stats.total_conversations }}</div>
-      <div class="label">Gespräche gesamt</div>
+      <div class="value">{{ euro(part.cents) }}</div>
+      <div class="label">{{ label }} · Zahlungen: {{ part.count }}</div>
     </div>
-    <div class="stat">
-      <div class="value">{{ stats.paid_count }}</div>
-      <div class="label">Bezahlte Berichte</div>
-    </div>
-    <div class="stat">
-      <div class="value">{% if revenue is not none %}{{ "%.2f"|format(revenue) }} €{% else %}—{% endif %}</div>
-      <div class="label">Umsatz (geschätzt, {{ report_price }} €/Bericht)</div>
-    </div>
+    {% endfor %}
   </div>
+  <p style="font-size:.85rem; opacity:.7;">Aus Stripe, nur Astrolog (Bot und Website). Erstattungen sind abgezogen
+    ({{ euro(book.refunded) }}; bei Abo-Rechnungen nicht erfasst), Stripe-Gebühren nicht. Wird alle 10 Minuten neu
+    gelesen. <a href="{{ url_for('admin.dashboard', refresh=1) }}">Jetzt aktualisieren</a></p>
+  {% endif %}
 </div>
+
+{% if book %}
+{% for title, head, rows in [("Nach Dienst", "Dienst", book.by_product), ("Nach Kanal", "Kanal", book.by_channel),
+                             ("Nach Monat", "Monat", book.by_month)] %}
+<div class="card">
+  <h2 style="margin-top:0;">{{ title }}</h2>
+  <table>
+    <tr><th>{{ head }}</th><th>Zahlungen</th><th>Umsatz</th></tr>
+    {% for row in rows %}
+    <tr><td>{{ row.name }}</td><td>{{ row.count }}</td><td>{{ euro(row.cents) }}</td></tr>
+    {% else %}
+    <tr><td colspan="3">Noch keine Zahlungen.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endfor %}
+
+<div class="card">
+  <h2 style="margin-top:0;">Letzte Zahlungen</h2>
+  <table>
+    <tr><th>Datum</th><th>Kanal</th><th>Dienst</th><th>Betrag</th><th>Kunde</th></tr>
+    {% for p in book.recent %}
+    <tr><td>{{ p.date }}</td><td>{{ p.channel }}</td><td>{{ p.product }}</td>
+      <td>{{ euro(p.cents) }}{% if p.refunded %} (erstattet {{ euro(p.refunded) }}){% endif %}</td>
+      <td>{{ p.customer or "—" }}</td></tr>
+    {% else %}
+    <tr><td colspan="5">Noch keine Zahlungen.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
 
 <div class="card">
   <h2 style="margin-top:0;">Gespräche nach Status</h2>
+  <p>Gespräche gesamt: {{ stats.total_conversations }}. Davon Berichte für Felix (ohne Zahlung hier):
+    {{ stats.felix_count }}.</p>
   <table>
     <tr><th>Status</th><th>Anzahl</th></tr>
     {% for state, count in stats.by_state.items() %}
     <tr><td>{{ state }}</td><td>{{ count }}</td></tr>
     {% endfor %}
   </table>
-</div>
-
-<div class="card">
-  <h2 style="margin-top:0;">Letzte bezahlte Berichte</h2>
-  {% if stats.recent_paid %}
-  <table>
-    <tr><th>Telefon</th><th>Geburtsort</th><th>Zuletzt aktualisiert</th></tr>
-    {% for row in stats.recent_paid %}
-    <tr><td>{{ row.phone }}</td><td>{{ row.birth_place or "—" }}</td><td>{{ row.updated_at }}</td></tr>
-    {% endfor %}
-  </table>
-  {% else %}
-  <p>Noch keine bezahlten Berichte.</p>
-  {% endif %}
 </div>
 
 <div class="card">

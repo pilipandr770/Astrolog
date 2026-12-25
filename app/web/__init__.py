@@ -1,5 +1,7 @@
 """Website des Dienstes (eigener Prozess, web_app.py): Tarot-Legung mit Kauf und Kundenbereich."""
+import hashlib
 from datetime import timedelta
+from pathlib import Path
 
 from flask import Flask, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -33,6 +35,16 @@ def create_web_app(start_worker: bool = True) -> Flask:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     init_db()
     app.register_blueprint(web)
+
+    # Browser und Cloudflare halten Dateien aus /static stundenlang: die Prüfsumme
+    # in der Adresse sorgt dafür, dass nach einem Update sofort die neuen geladen werden
+    versions = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+                for path in Path(app.static_folder).iterdir() if path.is_file()}
+
+    @app.url_defaults
+    def versioned(endpoint, values):
+        if endpoint == "static" and values.get("filename") in versions:
+            values["v"] = versions[values["filename"]]
 
     @app.errorhandler(404)
     def not_found(_error):

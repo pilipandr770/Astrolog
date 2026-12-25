@@ -6,6 +6,11 @@ from email.message import EmailMessage
 from app.config import Config
 
 
+def operator() -> str:
+    """Postfach des Anbieters."""
+    return Config.OPERATOR_EMAIL or Config.MAIL_FROM
+
+
 def is_configured() -> bool:
     return bool(Config.SMTP_HOST and Config.MAIL_FROM)
 

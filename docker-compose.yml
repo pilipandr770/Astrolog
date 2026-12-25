@@ -35,7 +35,7 @@ services:
     # (Dockerfile) — ein einzelner sync-Worker blockiert komplett auf jeder
     # offenen Verbindung, die keine HTTP-Anfrage schickt (z.B. Browser-
     # Vorab-Verbindungen über den SSH-Tunnel), bis zum Timeout.
-    command: ["gunicorn", "--bind", "0.0.0.0:5001", "--workers", "1", "--worker-class", "gthread", "--threads", "4", "admin_app:app"]
+    command: ["gunicorn", "--bind", "0.0.0.0:5001", "--workers", "1", "--worker-class", "gthread", "--threads", "4", "--timeout", "120", "admin_app:app"]
     ports:
       # Direkt-Port nur an localhost (SSH-Tunnel:
       # ssh -L 5001:localhost:5001 user@vps). Von außen geht es per HTTPS

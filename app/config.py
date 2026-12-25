@@ -88,6 +88,8 @@ class Config:
     SMTP_USER = os.getenv("SMTP_USER", "")
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
     MAIL_FROM = os.getenv("MAIL_FROM", "")
+    # Wohin Widerrufe, Kündigungen und Störungsmeldungen gehen; leer = MAIL_FROM
+    OPERATOR_EMAIL = os.getenv("OPERATOR_EMAIL", "")
 
     # Kleines, günstiges Modell für die Übersetzung der festen Bot-Texte in
     # die Sprache des Kunden (app/services/translator.py).

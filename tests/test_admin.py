@@ -27,6 +27,10 @@ def client(tmp_path, monkeypatch):
 
     from app.routes import admin
     admin._login_failures.clear()
+    # die Übersicht liest sonst die Zahlungen aus Stripe
+    monkeypatch.setattr(admin.ledger, "load", lambda refresh=False: ([
+        {"when": 1_798_200_000, "channel": "Telegram", "product": "Tarot", "cents": 300, "refunded": 0,
+         "customer": "tg:1"}], ""))
 
     with admin_app.app.test_client() as c:
         yield c
@@ -63,6 +67,7 @@ def test_login_correct_password_reaches_dashboard(client):
     assert resp.status_code == 200
     body = resp.get_data(as_text=True)
     assert "bersicht" in body  # "Übersicht" (Encoding-unabhängiger Teilstring)
+    assert "3.00 €" in body and "Tarot" in body
 
 
 def test_logout_requires_login_again(client):

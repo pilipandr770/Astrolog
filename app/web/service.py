@@ -195,7 +195,7 @@ def _alert_operator(reading_id: str) -> None:
     if not mail.is_configured():
         return
     try:
-        mail.send(Config.MAIL_FROM, "Bezahlte Legung ohne Bericht",
+        mail.send(mail.operator(), "Bezahlte Legung ohne Bericht",
                   f"Legung {reading_id}: bezahlt, {MAX_ATTEMPTS} Versuche fehlgeschlagen. Bitte prüfen oder erstatten.")
     except Exception:
         logger.exception("Meldung an den Anbieter konnte nicht gesendet werden")

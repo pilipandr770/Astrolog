@@ -68,6 +68,62 @@ form > .button { display: block; margin-top: 1.3rem; }
 .hero-words p { max-width: 32rem; }
 @media (max-width: 52rem) { .hero { grid-template-columns: 1fr; } }
 
+/* Karussell der Dienste: eine Reihe, die man wischen kann; Reiter darunter,
+   auf schmalen Bildschirmen darüber, damit man alle vier gleich sieht */
+.carousel { display: flex; flex-direction: column; }
+.carousel > .picker { order: 1; }
+.slides { position: relative; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.slides::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-top: 1rem; }
+.hero.slide { padding-bottom: 1.5rem; }
+.slide h2 { font-size: clamp(2rem, 4.2vw, 3rem); }
+.art { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 25rem; }
+.art .kundli { margin: 0; width: min(100%, 24rem); }
+/* hier ist die Karte Bild, nicht Tabelle: Zeichen größer als im Horoskop */
+.art .kundli text { font-size: 28px; }
+.art .kundli text[font-size="12"] { display: none; }
+.ring { width: min(100%, 24rem); height: auto; overflow: visible; filter: drop-shadow(0 1rem 1.6rem rgba(5, 10, 25, .55)); }
+.ring .arc { fill: none; stroke-width: 36; }
+.ring .arc.tone-0 { stroke: var(--paper); }
+.ring .arc.tone-1 { stroke: var(--yellow); }
+.ring .arc.tone-2 { stroke: var(--red); }
+.ring text { text-anchor: middle; dominant-baseline: central; fill: var(--paper); }
+.ring .span { fill: var(--ink); font-size: 14px; font-weight: 600; }
+.ring .span.tone-2 { fill: var(--paper); }
+.ring .sign { font-family: "DejaVu Sans", "Segoe UI Symbol", sans-serif; font-size: 20px; fill: var(--yellow); }
+.ring .total { font-size: 52px; font-weight: 600; }
+.ring .unit { font-size: 18px; }
+.slide.active .ring { animation: turn 1.4s ease-out both; }
+@keyframes turn { from { opacity: 0; transform: rotate(-70deg) scale(.9); } }
+.sum .letters li { width: 3.8rem; padding: .6rem 0 .45rem; font-size: 2.6rem; }
+.sum .letters small { font-size: 1.2rem; }
+.sum p { margin: 1.8rem 0 0; font-size: 1.5rem; }
+.sum .medals { margin: 1.2rem 0 0; }
+.sum .medals strong { width: 8rem; height: 8rem; margin: 0 auto; font-size: 4.2rem; }
+/* außerhalb des Blickfelds ruhen die Bewegungen und beginnen beim Zeigen neu */
+.carousel.ready .slide:not(.active) :is(.fan, .ring, .letters li, .kundli rect, .kundli line, .kundli polygon, .kundli text) { animation: none; }
+.picker { display: flex; justify-content: center; align-items: center; gap: .8rem; padding: 0 1rem 1.6rem; }
+.picker ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.6rem; margin: 0; padding: 0; list-style: none; }
+.picker a { position: relative; display: block; padding: .5rem 0 .6rem; text-decoration: none; opacity: .75; }
+.picker a::before, .picker a::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; }
+.picker a::before { background: rgba(243, 236, 214, .25); }
+.picker a[aria-current] { opacity: 1; }
+.picker a[aria-current]::after { background: var(--yellow); transform-origin: left; }
+/* der gelbe Strich ist zugleich die Uhr: ist er voll, kommt der nächste Dienst */
+.carousel.auto .picker a[aria-current]::after { animation: fill 8s linear both; }
+.carousel.holding .picker a[aria-current]::after { animation-play-state: paused; }
+@keyframes fill { from { transform: scaleX(0); } }
+.pause { flex: none; width: 2.2rem; height: 2.2rem; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.pause[hidden] { display: none; }
+.pause::before { content: ""; display: block; width: .7rem; height: .8rem; margin: auto; border-inline: .22rem solid currentColor; }
+.pause.stopped::before { width: 0; height: 0; border-block: .45rem solid transparent; border-inline: .7rem solid currentColor; border-inline-end: 0; }
+@media (max-width: 52rem) {
+  .carousel > .picker { order: 0; padding: .8rem .8rem 0; }
+  .hero.slide { padding-top: 1.6rem; }
+  .picker { gap: .6rem; font-size: 1rem; }
+  .picker ul { gap: .3rem .9rem; }
+}
+
 /* Raum für die 3D-Bewegung */
 .scene { perspective: 1100px; }
 .scene > * { transform-style: preserve-3d; transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform .25s ease-out; }
@@ -80,7 +136,15 @@ form > .button { display: block; margin-top: 1.3rem; }
 .fan-3 { --to: translate3d(7.4rem, 1rem, 50px) rotateZ(15deg) rotateY(-14deg); animation-delay: .65s; }
 .fan { transform: var(--to); }
 @keyframes fan { from { transform: translate3d(0, 0, 0) rotateY(0deg); } to { transform: var(--to); } }
-@media (max-width: 30rem) { .showcase { zoom: .75; } }
+@media (max-width: 30rem) {
+  .showcase { zoom: .75; }
+  .art { height: 19rem; }
+  .art .kundli, .ring { width: min(100%, 17rem); }
+  .sum .letters li { width: 2.5rem; font-size: 1.6rem; }
+  .sum .letters small { font-size: .9rem; }
+  .sum p { margin-top: 1.2rem; font-size: 1.2rem; }
+  .sum .medals strong { width: 5.5rem; height: 5.5rem; font-size: 2.8rem; }
+}
 
 /* Der Stapel: 24 Rückseiten, jede 1px höher */
 .deck { position: relative; width: 8.6rem; aspect-ratio: var(--card); transform-style: preserve-3d; }

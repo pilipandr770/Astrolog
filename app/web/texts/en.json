@@ -1,14 +1,14 @@
 {
-  "site_description": "A Tarot reading from Waite's book of 1911, a Jyotish horoscope from old books and a horoscope by the Lal Kitab system.",
+  "site_description": "A Tarot reading from Waite's book of 1911, a Jyotish horoscope from old books, a horoscope by the Lal Kitab system and numerology from Cheiro's book.",
   "nav_tarot": "Tarot",
   "nav_cabinet": "My reports",
   "home_title": "What a 1911 book says about your cards",
   "home_lead": "Shuffle the deck, draw ten cards and read what Arthur Edward Waite wrote about them. The quotes are word for word; an AI relates them to your question.",
   "btn_start": "Shuffle the deck",
   "how_title": "How it works",
-  "how_1": "You ask a question and shuffle the deck yourself.",
-  "how_2": "Ten cards form the Celtic cross. You see the first one with its quote for free.",
-  "how_3": "After payment you get the report on every card, on the page and as a PDF.",
+  "how_1": "Ask the cards a question, or enter your name and birth details.",
+  "how_2": "You see the first part right away, for free: the first card with its quote, your birth chart or your numbers.",
+  "how_3": "After payment you get the full report, on the page and as a PDF.",
   "quote_title": "Example: what the book says about The Fool",
   "quote_note": "This is how a quote appears in the report. Its relation to your question follows.",
   "services_title": "Services",
@@ -303,5 +303,9 @@
   "plan_left_tarot": "Tarot spreads left this month: {n}",
   "plan_left_report": "Horoscope or numerology reports left this month: {n}",
   "consult_until": "The chat for this report is open until {date}.",
-  "consult_expired": "The chat period for this report has ended."
+  "consult_expired": "The chat period for this report has ended.",
+  "home_page_title": "Tarot, horoscopes and numerology",
+  "carousel_years": "years",
+  "carousel_pause": "Stop rotating",
+  "carousel_play": "Resume rotating"
 }

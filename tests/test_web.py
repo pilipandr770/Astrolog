@@ -747,3 +747,24 @@ def test_changing_the_name_keeps_one_reading(numbers_site):
     stranger = _client(numbers_site)
     assert "Jane" not in _get(stranger, f"/de/numerology?r={reading_id}").get_data(as_text=True)
     assert _horoscope_id(_numbers(stranger, r=reading_id)) != reading_id
+
+
+def test_home_shows_all_four_services(site):
+    page = _client(site).get("/ru/").get_data(as_text=True)
+    for slide in ("tarot", "jyotish", "lalkitab", "numerology"):
+        assert f'id="slide-{slide}"' in page and f'href="#slide-{slide}"' in page
+    assert page.count("<h1") == 1
+    assert "3 + 5 + 5 + 1 + 2 + 7 = 23" in page
+    # die Seite erlaubt keine eingebetteten Stile (Content-Security-Policy)
+    assert "style=" not in page
+    # Stil und Skript mit Prüfsumme, damit Zwischenspeicher nichts Altes liefern
+    assert re.search(r"/static/site\.css\?v=[0-9a-f]{10}", page)
+    assert re.search(r"/static/table\.js\?v=[0-9a-f]{10}", page)
+
+
+def test_dasha_ring_covers_120_years():
+    from app.web import showcase
+
+    ring = showcase.dasha_ring()
+    assert len(ring) == 9 and sum(part["years"] for part in ring) == 120
+    assert [part["start"] for part in ring][:3] == [0, 7, 27]

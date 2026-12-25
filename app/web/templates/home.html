@@ -1,19 +1,84 @@
 {% extends "base.html" %}
+{% block title %}{{ t('home_page_title') }}{% endblock %}
 
 {% block main %}
-<section class="cloth hero">
-  <div class="hero-words">
-    <h1>{{ t('home_title') }}</h1>
-    <p>{{ t('home_lead') }}</p>
-    <p><a class="button" href="{{ url_for('web.table', lang=lang) }}">{{ t('btn_start') }}</a></p>
+<section class="cloth carousel" data-carousel aria-label="{{ t('services_title') }}">
+  <div class="picker">
+    <ul>
+      <li><a href="#slide-tarot" data-go aria-current="true">{{ t('nav_tarot') }}</a></li>
+      <li><a href="#slide-jyotish" data-go>{{ t('nav_jyotish') }}</a></li>
+      <li><a href="#slide-lalkitab" data-go>{{ t('nav_horoscope') }}</a></li>
+      <li><a href="#slide-numerology" data-go>{{ t('nav_numerology') }}</a></li>
+    </ul>
+    <button type="button" class="pause" data-pause hidden
+            data-pause-label="{{ t('carousel_pause') }}" data-play-label="{{ t('carousel_play') }}"></button>
   </div>
-  <div class="scene" data-tilt>
-    <div class="showcase" aria-hidden="true">
-      {% include "_deck.html" %}
-      <img class="fan fan-1" src="{{ url_for('web.card_image', card_id='major_01') }}" alt="">
-      <img class="fan fan-2" src="{{ url_for('web.card_image', card_id='major_00') }}" alt="">
-      <img class="fan fan-3" src="{{ url_for('web.card_image', card_id='major_17') }}" alt="">
-    </div>
+
+  <div class="slides" data-track>
+    <article class="slide hero active" id="slide-tarot" data-slide>
+      <div class="hero-words">
+        <h1>{{ t('home_title') }}</h1>
+        <p>{{ t('home_lead') }}</p>
+        <p><a class="button" href="{{ url_for('web.table', lang=lang) }}">{{ t('btn_start') }}</a></p>
+      </div>
+      <div class="scene" data-tilt>
+        <div class="showcase" aria-hidden="true">
+          {% include "_deck.html" %}
+          <img class="fan fan-1" src="{{ url_for('web.card_image', card_id='major_01') }}" alt="">
+          <img class="fan fan-2" src="{{ url_for('web.card_image', card_id='major_00') }}" alt="">
+          <img class="fan fan-3" src="{{ url_for('web.card_image', card_id='major_17') }}" alt="">
+        </div>
+      </div>
+    </article>
+
+    <article class="slide hero" id="slide-jyotish" data-slide>
+      <div class="hero-words">
+        <h2>{{ t('jyotish_title') }}</h2>
+        <p>{{ t('jyotish_lead') }}</p>
+        <p><a class="button" href="{{ url_for('web.jyotish', lang=lang) }}">{{ t('btn_chart') }}</a></p>
+      </div>
+      <div class="scene" data-tilt>
+        <div class="art" aria-hidden="true">
+          <svg class="ring" viewBox="0 0 300 300">
+            {% for part in art.ring %}
+            <circle class="arc tone-{{ loop.index0 % 3 }}" cx="150" cy="150" r="102" pathLength="120"
+                    stroke-dasharray="{{ part.years - 0.5 }} {{ 120.5 - part.years }}" stroke-dashoffset="{{ -part.start }}"
+                    transform="rotate(-90 150 150)"/>
+            <text class="span tone-{{ loop.index0 % 3 }}" x="{{ part.years_at[0] }}" y="{{ part.years_at[1] }}">{{ part.years }}</text>
+            <text class="sign" x="{{ part.glyph_at[0] }}" y="{{ part.glyph_at[1] }}">{{ part.glyph }}</text>
+            {% endfor %}
+            <text class="total" x="150" y="140">120</text>
+            <text class="unit" x="150" y="178">{{ t('carousel_years') }}</text>
+          </svg>
+        </div>
+      </div>
+    </article>
+
+    <article class="slide hero" id="slide-lalkitab" data-slide>
+      <div class="hero-words">
+        <h2>{{ t('horoscope_title') }}</h2>
+        <p>{{ t('horoscope_lead') }}</p>
+        <p><a class="button" href="{{ url_for('web.lalkitab', lang=lang) }}">{{ t('btn_chart') }}</a></p>
+      </div>
+      <div class="scene" data-tilt>
+        <div class="art" aria-hidden="true"><div class="kundli">{{ art.chart }}</div></div>
+      </div>
+    </article>
+
+    <article class="slide hero" id="slide-numerology" data-slide>
+      <div class="hero-words">
+        <h2>{{ t('num_title') }}</h2>
+        <p>{{ t('num_lead') }}</p>
+        <p><a class="button" href="{{ url_for('web.numerology', lang=lang) }}">{{ t('num_btn') }}</a></p>
+      </div>
+      <div class="scene" data-tilt>
+        <div class="art sum" aria-hidden="true">
+          <ul class="letters">{% for letter, value in art.word %}<li>{{ letter }}<small>{{ value }}</small></li>{% endfor %}</ul>
+          <p>{{ art.word | map('last') | join(' + ') }} = {{ art.total }}</p>
+          <div class="medals"><figure><strong>{{ art.number }}</strong></figure></div>
+        </div>
+      </div>
+    </article>
   </div>
 </section>
 

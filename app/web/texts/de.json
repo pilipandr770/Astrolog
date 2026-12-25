@@ -1,14 +1,14 @@
 {
-  "site_description": "Tarot-Legung nach Waites Buch von 1911, Jyotish-Horoskop nach alten Büchern und Horoskop nach dem System Lal Kitab.",
+  "site_description": "Tarot-Legung nach Waites Buch von 1911, Jyotish-Horoskop nach alten Büchern, Horoskop nach dem System Lal Kitab und Numerologie nach Cheiros Buch.",
   "nav_tarot": "Tarot",
   "nav_cabinet": "Meine Berichte",
   "home_title": "Was ein Buch von 1911 über deine Karten sagt",
   "home_lead": "Misch die Karten, zieh zehn und lies, was Arthur Edward Waite über sie geschrieben hat. Die Zitate stehen im Wortlaut, Übersetzung und Bezug zu deiner Frage schreibt eine KI.",
   "btn_start": "Karten mischen",
   "how_title": "So läuft es",
-  "how_1": "Du stellst eine Frage und mischst die Karten selbst.",
-  "how_2": "Zehn Karten legen sich zum keltischen Kreuz. Die erste siehst du mit dem Buchzitat kostenlos.",
-  "how_3": "Nach der Zahlung bekommst du den Bericht zu allen Karten, hier und als PDF.",
+  "how_1": "Du stellst den Karten eine Frage oder gibst deinen Namen und deine Geburtsdaten ein.",
+  "how_2": "Den Anfang siehst du sofort und kostenlos: die erste Karte mit Buchzitat, dein Geburtshoroskop oder deine Zahlen.",
+  "how_3": "Nach der Zahlung bekommst du den vollständigen Bericht, hier und als PDF.",
   "quote_title": "Beispiel: was über den Narren geschrieben steht",
   "quote_note": "So steht ein Zitat im Bericht. Darunter folgen Übersetzung und Bezug zu deiner Frage.",
   "services_title": "Angebote",
@@ -303,5 +303,9 @@
   "plan_left_tarot": "Offene Tarot-Legungen in diesem Monat: {n}",
   "plan_left_report": "Offene Horoskope oder Numerologie in diesem Monat: {n}",
   "consult_until": "Der Chat zu diesem Bericht ist bis {date} offen.",
-  "consult_expired": "Die Chat-Zeit zu diesem Bericht ist vorbei."
+  "consult_expired": "Die Chat-Zeit zu diesem Bericht ist vorbei.",
+  "home_page_title": "Tarot, Horoskope und Numerologie",
+  "carousel_years": "Jahre",
+  "carousel_pause": "Wechsel anhalten",
+  "carousel_play": "Wechsel fortsetzen"
 }

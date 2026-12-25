@@ -53,6 +53,9 @@ def get_stats() -> dict:
     conn = get_connection()
     total = conn.execute("SELECT COUNT(*) AS c FROM conversations").fetchone()["c"]
     paid = conn.execute("SELECT COUNT(*) AS c FROM conversations WHERE paid = 1").fetchone()["c"]
+    felix = conn.execute(
+        "SELECT COUNT(*) AS c FROM conversations WHERE paid = 1 AND phone LIKE 'felix:%'"
+    ).fetchone()["c"]
     by_state_rows = conn.execute(
         "SELECT state, COUNT(*) AS c FROM conversations GROUP BY state"
     ).fetchall()
@@ -64,6 +67,7 @@ def get_stats() -> dict:
     return {
         "total_conversations": total,
         "paid_count": paid,
+        "felix_count": felix,
         "by_state": {row["state"]: row["c"] for row in by_state_rows},
         "recent_paid": [dict(row) for row in recent_paid],
     }

@@ -21,7 +21,7 @@ from flask import (
 
 from app.config import Config
 from app.services import tarot
-from app.web import consult, horoscope, i18n, jyotish, mail, membership, numerology, service, store
+from app.web import consult, horoscope, i18n, jyotish, mail, membership, numerology, service, showcase, store
 
 logger = logging.getLogger(__name__)
 web = Blueprint("web", __name__)
@@ -166,7 +166,8 @@ def font():
 @web.get(f"/{LANG}/")
 def home(lang):
     fool = tarot.spread([["major_00", False]])[0]
-    return render_template("home.html", quote=fool["meaning"], fool_name=i18n.card_name("major_00", lang))
+    return render_template("home.html", quote=fool["meaning"], fool_name=i18n.card_name("major_00", lang),
+                           art=showcase.art())
 
 
 # --- Horoskop -----------------------------------------------------------------
@@ -556,7 +557,9 @@ def _send_login_link(lang: str, email: str, next_page: str = "") -> str:
 
 def _may_mail(email: str) -> bool:
     hashed = hashlib.sha256(email.encode()).hexdigest()[:24]
-    return store.hit(f"mail:{_visitor()}", 5) and store.hit(f"mail:{hashed}", 3)
+    # mit Obergrenze für alle zusammen: sonst sperrt der Mail-Anbieter das Postfach
+    return (store.hit(f"mail:{_visitor()}", 5) and store.hit(f"mail:{hashed}", 3)
+            and store.hit("mail:all", 200))
 
 
 def _plans_page(lang: str, notice: str = "", status: int = 200, **more):
@@ -687,7 +690,7 @@ def _cancel_and_confirm(lang: str, name: str, email: str, kind: str, reason: str
         body = text(i18n.t(lang, "mail_cancel_done").format(date=date))
     else:
         body = text(i18n.t(lang, "mail_cancel_check"))
-    for recipient in (email, Config.MAIL_FROM):
+    for recipient in (email, mail.operator()):
         try:
             mail.send(recipient, i18n.t(lang, "mail_cancel_subject"), body)
         except Exception:
@@ -723,8 +726,7 @@ def cabinet(lang):
     email = request.form.get("email", "").strip().lower()
     if not (EMAIL.match(email) and len(email) <= 254):
         return _cabinet(lang, notice="error_email"), 422
-    hashed = hashlib.sha256(email.encode()).hexdigest()[:24]
-    if not (store.hit(f"mail:{_visitor()}", 5) and store.hit(f"mail:{hashed}", 3)):
+    if not _may_mail(email):
         return _cabinet(lang, notice="error_limit"), 429
 
     # Nur an bekannte Adressen, aber immer dieselbe Antwort
@@ -851,7 +853,7 @@ def _confirm_withdrawal(lang: str, name: str, email: str, reference: str) -> Non
         return
     when = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
     body = i18n.t(lang, "mail_withdraw_body").format(name=name, reference=reference or "-", when=when)
-    for recipient in (email, Config.MAIL_FROM):
+    for recipient in (email, mail.operator()):
         try:
             mail.send(recipient, i18n.t(lang, "mail_withdraw_subject"), body)
         except Exception:

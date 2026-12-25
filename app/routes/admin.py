@@ -20,7 +20,7 @@ from flask import (
 
 from app.config import Config
 from app.models import conversation_state, settings
-from app.services import catchup, evolution_api, telegram_api
+from app.services import catchup, evolution_api, ledger, telegram_api
 
 logger = logging.getLogger(__name__)
 
@@ -116,16 +116,12 @@ def logout():
 @admin_bp.route("/")
 @login_required
 def dashboard():
-    stats = conversation_state.get_stats()
-    try:
-        revenue = stats["paid_count"] * float(Config.REPORT_PRICE_EUR)
-    except ValueError:
-        revenue = None
+    payments, error = ledger.load(refresh=bool(request.args.get("refresh")))
     return render_template(
         "admin_dashboard.html",
-        stats=stats,
-        revenue=revenue,
-        report_price=Config.REPORT_PRICE_EUR,
+        stats=conversation_state.get_stats(),
+        book=ledger.summary(payments) if payments is not None else None,
+        error=error,
     )
 
 

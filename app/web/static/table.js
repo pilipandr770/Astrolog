@@ -20,6 +20,68 @@
     });
   });
 
+  // Karussell der Startseite: wischen, Reiter antippen oder dem gelben Strich zusehen
+  const carousel = document.querySelector("[data-carousel]");
+  if (carousel) {
+    const track = carousel.querySelector("[data-track]");
+    const slides = [...carousel.querySelectorAll("[data-slide]")];
+    const tabs = [...carousel.querySelectorAll("[data-go]")];
+    const pause = carousel.querySelector("[data-pause]");
+    let current = 0;
+
+    const mark = (index) => {
+      current = index;
+      slides.forEach((slide, i) => {
+        slide.classList.toggle("active", i === index);
+        slide.inert = i !== index;
+      });
+      tabs.forEach((tab, i) => tab.toggleAttribute("aria-current", i === index));
+    };
+    const show = (index) => {
+      mark(index);
+      track.scrollTo({ left: slides[index].offsetLeft, behavior: still ? "auto" : "smooth" });
+    };
+    const automatic = (on) => {
+      carousel.classList.toggle("auto", on);
+      pause.classList.toggle("stopped", !on);
+      pause.setAttribute("aria-label", on ? pause.dataset.pauseLabel : pause.dataset.playLabel);
+    };
+
+    carousel.classList.add("ready");
+    mark(0);
+    // Gewischt oder gescrollt: die Reiter folgen, sobald das Blatt ruht
+    let settle;
+    track.addEventListener("scroll", () => {
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        const index = Math.round(track.scrollLeft / track.clientWidth);
+        if (index !== current && slides[index]) mark(index);
+      }, 120);
+    }, { passive: true });
+    // Wer selbst wählt, bleibt dort
+    tabs.forEach((tab, i) => tab.addEventListener("click", (event) => {
+      event.preventDefault();
+      automatic(false);
+      show(i);
+    }));
+    ["touchstart", "wheel"].forEach((name) => track.addEventListener(name, () => automatic(false), { passive: true }));
+
+    if (!still) {
+      pause.hidden = false;
+      automatic(true);
+      pause.addEventListener("click", () => automatic(!carousel.classList.contains("auto")));
+      carousel.addEventListener("animationend", (event) => {
+        if (event.animationName === "fill") show((current + 1) % slides.length);
+      });
+      // Anhalten, solange jemand liest oder mit der Tastatur darin ist
+      const hold = (on) => carousel.classList.toggle("holding", on);
+      track.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") hold(true); });
+      track.addEventListener("pointerleave", () => hold(false));
+      track.addEventListener("focusin", () => hold(true));
+      track.addEventListener("focusout", () => hold(false));
+    }
+  }
+
   // Riffeln: zwei Hälften auseinander, dann abwechselnd zurück
   function riffle() {
     if (still) return Promise.resolve();
