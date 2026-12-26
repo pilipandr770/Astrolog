@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     -- Fallback für Claude zur eigenen Spracherkennung.
     language_hint TEXT,
     language_sample TEXT,
+    -- Ausdrücklich gewählte Sprache (Name, z.B. "Englisch"), hat Vorrang vor Hint/Sample (Felix-Website)
+    language TEXT,
     -- Gewünschter Ton der Auswertung, siehe claude_service.STYLE_PRESETS
     style TEXT,
     -- Gewählte astrologische Methode ("lal_kitab" oder "jyotish") — wird
@@ -179,6 +181,7 @@ def init_db():
     conn.executescript(SCHEMA)
     _ensure_column(conn, "conversations", "language_hint", "TEXT")
     _ensure_column(conn, "conversations", "language_sample", "TEXT")
+    _ensure_column(conn, "conversations", "language", "TEXT")
     _ensure_column(conn, "conversations", "style", "TEXT")
     _ensure_column(conn, "conversations", "astro_method", "TEXT")
     _ensure_column(conn, "conversations", "sales_chat_history", "TEXT")

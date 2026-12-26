@@ -12,7 +12,7 @@ from app import db as app_db
 from app.config import Config
 from app.models import conversation_state
 from app.routes import felix_api
-from app.services import felix_reports, report_generator
+from app.services import claude_service, felix_reports, report_generator
 
 TOKEN = "t" * 40
 REF = "order-0123456789"
@@ -165,3 +165,13 @@ def test_ask_language_follows_current_message(client):
         client.post(f"/api/felix/reports/{REF}/ask", json={"message": "ok"})
     assert reply.call_args_list[0][0][0]["language_sample"].startswith("Расскажи")
     assert reply.call_args_list[1][0][0]["language_sample"] == "Hallo"
+
+
+def test_explicit_language_is_stored_and_reaches_claude(client):
+    with patch.object(felix_reports.geocoding, "geocode_place", return_value=GEO), \
+         patch.object(felix_api.threading, "Thread", SyncThread), \
+         patch.object(felix_reports.claude_service, "generate_interpretation", return_value="# Звіт") as claude:
+        client.post("/api/felix/reports", json={**DATA, "language": "uk"})
+    assert claude.call_args[0][0]["language"] == "Ukrainisch"
+    assert conversation_state.get_or_create(f"felix:{REF}")["language"] == "Ukrainisch"
+    assert claude_service._language_directive(claude.call_args[0][0]).startswith("Schreibe die gesamte Antwort auf Ukrainisch")

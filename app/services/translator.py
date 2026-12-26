@@ -45,6 +45,9 @@ def _translate(signal: str, text: str) -> str:
 
 def language_signal(state: dict | None) -> str | None:
     state = state or {}
+    chosen = (state.get("language") or "").strip()
+    if chosen:
+        return chosen
     hint = (state.get("language_hint") or "").strip()
     if hint:
         return hint
