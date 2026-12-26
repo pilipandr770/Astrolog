@@ -26,6 +26,7 @@
     <label class="check"><input type="checkbox" name="time_unknown" value="1"{% if values.get('time_unknown') %} checked{% endif %}> <span>{{ t('time_unknown_label') }}</span></label>
     {% endif %}
 
+    {% with chosen=values.get('result_lang', '') %}{% include "_result_lang.html" %}{% endwith %}
     <label for="birth_place">{{ t('birth_place_label') }}</label>
     <input id="birth_place" name="birth_place" required minlength="2" maxlength="200" placeholder="{{ t('birth_place_placeholder') }}" value="{{ values.get('birth_place', '') }}">
 

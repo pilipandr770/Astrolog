@@ -17,7 +17,11 @@ def _execute(sql: str, params=()) -> int:
 
 def _rows(sql: str, params=()) -> list[dict]:
     with closing(get_connection()) as conn:
-        return [dict(row) for row in conn.execute(sql, params).fetchall()]
+        rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
+    for row in rows:  # ausdrücklich gewählte Sprache des Ergebnisses hat Vorrang vor der der Seite
+        if row.get("result_lang"):
+            row["lang"] = row["result_lang"]
+    return rows
 
 
 def _one(sql: str, params=()) -> dict | None:

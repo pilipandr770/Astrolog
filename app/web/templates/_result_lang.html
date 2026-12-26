@@ -1,0 +1,5 @@
+<label for="result_lang">{{ t('result_lang_label') }}</label>
+<select id="result_lang" name="result_lang" aria-describedby="result-lang-hint">
+  {% for code, label in languages.items() %}<option value="{{ code }}" lang="{{ code }}"{% if code == (chosen or lang) %} selected{% endif %}>{{ label }}</option>{% endfor %}
+</select>
+<p class="hint" id="result-lang-hint">{{ t('result_lang_hint') }}</p>
