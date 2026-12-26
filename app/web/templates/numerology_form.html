@@ -30,6 +30,7 @@
     <label for="birth_date">{{ t('birth_date_label') }}</label>
     <input id="birth_date" name="birth_date" type="date" required min="1900-01-01" max="{{ today }}" autocomplete="bday" value="{{ values.get('birth_date', '') }}">
 
+    {% with chosen=values.get('result_lang', '') %}{% include "_result_lang.html" %}{% endwith %}
     <p class="hint">{{ t('num_privacy_hint') }} <a href="{{ url_for('web.legal', lang=lang, page='datenschutz') }}">{{ t('legal_privacy') }}</a></p>
     <button class="button" type="submit">{{ t('num_btn') }}</button>
   </form>

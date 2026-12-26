@@ -142,6 +142,20 @@ def test_reshuffle_keeps_one_reading_and_draw_fixes_ten_cards(site):
     assert store.get_reading(first)["spread"] == spread
 
 
+def test_chosen_result_language_beats_the_page_language_and_survives_visits(site):
+    client = _client(site)
+    first = _post(client, "/de/tarot/shuffle", question=QUESTION, result_lang="uk").headers["Location"].split("r=")[1]
+    assert store.get_reading(first)["lang"] == "uk"
+    _post(client, "/de/tarot/draw", r=first, result_lang="uk")
+    _get(client, f"/ru/reading/{first}")  # Seite in anderer Sprache öffnen darf die Wahl nicht überschreiben
+    item = store.get_reading(first)
+    assert item["lang"] == "uk" and item["result_lang"] == "uk"
+    # ohne Wahl (oder gleich der Seite) folgt das Ergebnis der Seitensprache wie bisher
+    plain = _post(client, "/de/tarot/shuffle", question=QUESTION, result_lang="de").headers["Location"].split("r=")[1]
+    assert store.get_reading(plain)["lang"] == "de" and store.get_reading(plain)["result_lang"] is None
+    assert _post(client, "/de/tarot/shuffle", question=QUESTION, result_lang="xx").status_code == 303
+
+
 def test_reading_belongs_to_one_browser(site):
     owner, stranger = _client(site), _client(site)
     reading_id = _drawn(owner)
@@ -397,6 +411,15 @@ def _horoscope(client, lang="de", **changes):
 def _horoscope_id(response):
     assert response.status_code == 303, response.get_data(as_text=True)
     return response.headers["Location"].rsplit("/", 1)[1]
+
+
+def test_horoscope_in_another_language_than_the_page(horo):
+    client = _client(horo)
+    reading_id = _horoscope_id(_horoscope(client, lang="de", result_lang="en"))
+    assert store.get_reading(reading_id)["lang"] == "en"
+    assert _post(client, f"/de/reading/{reading_id}/teaser").get_json()["text"] == "Erster Blick auf Englisch"
+    page = _get(client, f"/de/lalkitab?r={reading_id}").get_data(as_text=True)
+    assert '<option value="en" lang="en" selected>' in page
 
 
 def test_birth_form_shows_chart_and_positions_without_the_model(horo):

@@ -307,5 +307,7 @@
   "home_page_title": "Tarot, horoscopes and numerology",
   "carousel_years": "years",
   "carousel_pause": "Stop rotating",
-  "carousel_play": "Resume rotating"
+  "carousel_play": "Resume rotating",
+  "result_lang_label": "Language of your result",
+  "result_lang_hint": "The text, PDF and follow-up answers will be in this language. Defaults to the language of this page."
 }

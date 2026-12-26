@@ -92,6 +92,12 @@ def _reading_or_404(reading_id: str) -> dict:
     return reading
 
 
+def _result_lang(lang: str) -> str | None:
+    """Gewählte Sprache des Ergebnisses (Feld result_lang); None = folgt der Sprache der Seite."""
+    chosen = request.form.get("result_lang", "")
+    return chosen if chosen in i18n.LANGUAGES and chosen != lang else None
+
+
 def _remember(reading_id: str) -> None:
     ids = [i for i in session.get("readings", []) if i != reading_id] + [reading_id]
     session["readings"] = ids[-KEPT_IN_BROWSER:]
@@ -207,6 +213,7 @@ def _birth_page(lang: str, kind: str):
         return _birth_form(kind, existing["id"], {
             "birth_date": data["birth_date"], "birth_time": "" if unknown else data["birth_time"],
             "time_unknown": unknown, "birth_place": data["typed_place"],
+            "result_lang": existing.get("result_lang") or "",
         })
 
     reading_id = request.form.get("r", "")
@@ -231,9 +238,10 @@ def _birth_page(lang: str, kind: str):
         return again("error_birth_date", 422)
 
     if _editable(reading_id, kind):
-        store.update_reading(reading_id, data=data, lang=lang, teaser=None)
+        store.update_reading(reading_id, data=data, lang=lang, teaser=None, result_lang=_result_lang(lang))
     else:
         reading_id = store.create_horoscope(lang, kind, data)
+        store.update_reading(reading_id, result_lang=_result_lang(lang))
     _remember(reading_id)
     return redirect(url_for("web.reading", lang=lang, reading_id=reading_id), code=303)
 
@@ -251,7 +259,9 @@ def _number_form(reading_id: str, values, error: str = "", status: int = 200):
 def _numerology_page(lang):
     if request.method == "GET":
         existing = _editable(request.args.get("r", ""), numerology.SERVICE)
-        return _number_form(existing["id"], horoscope.data_of(existing)) if existing else _number_form("", {})
+        if not existing:
+            return _number_form("", {})
+        return _number_form(existing["id"], {**horoscope.data_of(existing), "result_lang": existing.get("result_lang") or ""})
 
     reading_id = request.form.get("r", "")
 
@@ -266,11 +276,12 @@ def _numerology_page(lang):
         return again(error.args[0], 422)
 
     if _editable(reading_id, numerology.SERVICE):
-        store.update_reading(reading_id, data=data, lang=lang, teaser=None)
+        store.update_reading(reading_id, data=data, lang=lang, teaser=None, result_lang=_result_lang(lang))
     else:
         if not store.hit(f"new:{_visitor()}", 30):
             return again("error_limit", 429)
         reading_id = store.create_horoscope(lang, numerology.SERVICE, data)
+        store.update_reading(reading_id, result_lang=_result_lang(lang))
     _remember(reading_id)
     return redirect(url_for("web.reading", lang=lang, reading_id=reading_id), code=303)
 
@@ -329,12 +340,13 @@ def shuffle(lang):
     deck = json.dumps(tarot.shuffle_deck())
     reading = store.get_reading(request.form.get("r", ""))
     if _own(reading) and reading["status"] == "shuffled":
-        store.update_reading(reading["id"], deck=deck, question=question, lang=lang)
+        store.update_reading(reading["id"], deck=deck, question=question, lang=lang, result_lang=_result_lang(lang))
         reading_id = reading["id"]
     else:
         if not store.hit(f"new:{_visitor()}", 30):
             return _table_error(lang, "error_limit", 429)
         reading_id = store.create_reading(lang, question, deck)
+        store.update_reading(reading_id, result_lang=_result_lang(lang))
     _remember(reading_id)
 
     if _wants_json():
@@ -349,7 +361,7 @@ def draw(lang):
     reading = _reading_or_404(request.form.get("r", ""))
     if reading["status"] == "shuffled" and store.move(reading["id"], "shuffled", "drawn"):
         drawn = json.loads(reading["deck"])[:tarot.SPREAD_SIZE]
-        store.update_reading(reading["id"], spread=json.dumps(drawn), deck=None)
+        store.update_reading(reading["id"], spread=json.dumps(drawn), deck=None, result_lang=_result_lang(lang))
     return redirect(url_for("web.reading", lang=lang, reading_id=reading["id"], deal=1), code=303)
 
 
@@ -365,7 +377,7 @@ def reading(lang, reading_id):
             logger.exception("Stripe-Statusabfrage fehlgeschlagen für %s", reading_id)
         item = store.get_reading(reading_id)
     # Sprache vor der Zahlung gewechselt: Kostprobe und Bericht in der neuen Sprache
-    if item["status"] == "drawn" and item["lang"] != lang:
+    if item["status"] == "drawn" and item["lang"] != lang and not item.get("result_lang"):
         store.update_reading(reading_id, lang=lang, teaser=None)
         item = store.get_reading(reading_id)
     result = json.loads(item["interpretation"]) if item["interpretation"] else None

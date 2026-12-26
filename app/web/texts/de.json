@@ -307,5 +307,7 @@
   "home_page_title": "Tarot, Horoskope und Numerologie",
   "carousel_years": "Jahre",
   "carousel_pause": "Wechsel anhalten",
-  "carousel_play": "Wechsel fortsetzen"
+  "carousel_play": "Wechsel fortsetzen",
+  "result_lang_label": "Sprache des Ergebnisses",
+  "result_lang_hint": "Text, PDF und Rückfragen kommen in dieser Sprache. Voreingestellt ist die Sprache dieser Seite."
 }

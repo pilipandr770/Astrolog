@@ -16,6 +16,7 @@
               placeholder="{{ t('question_placeholder') }}" aria-describedby="question-hint">{{ reading.question if reading else (question or '') }}</textarea>
     <p class="hint" id="question-hint">{{ t('question_hint') }}</p>
 
+    {% with chosen=reading.result_lang if reading else '' %}{% include "_result_lang.html" %}{% endwith %}
     <p class="message" role="status" data-message>{% if error %}{{ t(error) if error.startswith('error_') else '' }}{% elif reading %}{{ t('shuffled_note') }}{% endif %}</p>
 
     <div class="actions">

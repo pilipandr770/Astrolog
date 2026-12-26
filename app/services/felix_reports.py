@@ -84,6 +84,11 @@ def _berlin_now() -> datetime:
     return _now_in_berlin()
 
 
+# Von der Felix-Website wählbare Sprachen (Code -> Name für Claude). Unbekannter Code = automatisch.
+LANGUAGE_NAMES = {"de": "Deutsch", "en": "Englisch", "ru": "Russisch", "uk": "Ukrainisch", "pl": "Polnisch",
+                  "tr": "Türkisch", "fr": "Französisch", "es": "Spanisch", "it": "Italienisch"}
+
+
 def build(ref: str, data: dict) -> dict:
     """Rechnet Karte, Text und PDF. Gibt {interpretation, pdf_path, calendar_end_date, place} zurück."""
     key = key_for(ref)
@@ -93,9 +98,10 @@ def build(ref: str, data: dict) -> dict:
     fields = parse_birth(data)
     style = data.get("style") if data.get("style") in claude_service.STYLE_PRESETS else None
     sample = str(data.get("language_sample", "")).strip()[:MAX_SAMPLE] or None
+    language = LANGUAGE_NAMES.get(str(data.get("language") or "").strip().lower())  # None = nach Textprobe
     conversation_state.get_or_create(key)
     conversation_state.update(key, state="paid", paid=1, astro_method=method, style=style,
-                              language_sample=sample, **fields)
+                              language_sample=sample, language=language, **fields)
     state = conversation_state.get_or_create(key)
     chart = natal_chart.compute(state)
     birth_date = date.fromisoformat(state["birth_date"])
