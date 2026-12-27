@@ -61,10 +61,12 @@ def language_of(text: str) -> str:
     letters = [c for c in text if c.isalpha()]
     if sum("\u0400" <= c <= "\u04ff" for c in letters) > len(letters) / 2:
         return "uk" if sum(c in "іїєґ" for c in text) > sum(c in "ыэъё" for c in text) else "ru"
-    words = re.findall(r"[a-zäöüß]+", text)
-    german = sum(w in ("der", "die", "und", "ist", "das", "du") for w in words)
+    words = re.findall(r"[^\W\d_]+", text)
+    hits = [w for w in words if w in ("der", "die", "und", "ist", "das", "du", "nicht", "mit")]
     english = sum(w in ("the", "and", "is", "of", "you", "your") for w in words)
-    return "en" if english > german else "de"
+    # Andere Sprachen (die Felix-API kennt auch Polnisch, Französisch …) bekommen
+    # Englisch; ein einzelnes "du" im Französischen macht noch kein Deutsch
+    return "de" if len(set(hits)) >= 2 and len(hits) > english else "en"
 
 
 def _paragraphs(text: str) -> list[str]:

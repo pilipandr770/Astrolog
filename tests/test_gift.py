@@ -34,6 +34,8 @@ def test_input_is_cleaned():
 @pytest.mark.parametrize("text, lang", [
     ("Ваш путь открыт, перемены рядом", "ru"), ("Ваш шлях відкритий, зміни поруч і ось їх", "uk"),
     ("Du bist auf dem Weg, und das ist gut", "de"), ("You are on your way and the road is open", "en"),
+    ("Twoja droga jest otwarta i pełna dobrych spotkań", "en"),
+    ("La force de ton signe est la patience, et le courage du cœur t'accompagne toute cette année nouvelle", "en"),
 ])
 def test_language_of_a_report(text, lang):
     assert pdf_generator.language_of(text) == lang
