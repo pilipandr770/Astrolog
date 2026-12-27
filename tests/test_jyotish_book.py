@@ -172,7 +172,7 @@ def test_everyday_words_are_no_leak():
     (TEXTS, {**FRONT, "overview": {"strengths": "S"}}),
 ])
 def test_incomplete_report_is_rejected(monkeypatch, texts, front):
-    claude_service, _ = _model(monkeypatch, texts, front)
+    claude_service, _ = _model(monkeypatch, texts, front, front)     # vorn zweimal dasselbe
     with pytest.raises(ValueError):
         claude_service.generate_jyotish_book_report({"language": "Russisch"}, BLOCKS)
 
@@ -181,3 +181,48 @@ def test_disputed_planet_carries_the_translators_objection():
     # Krebs: das Buch nennt Mars gut und schlecht, der Übersetzer widerspricht
     quotes = jyotish_book._lagna_quotes_about("Cancer", "Mars")
     assert any("I could not agree" in q["text"] for q in quotes)
+
+
+def test_gendered_first_person_is_rejected_but_neutral_wording_is_not():
+    from app.services import claude_service
+
+    for text in ("всё ли, что я сделал сегодня", "що я зробив", "я не заметила"):
+        assert claude_service._leaks_in([text]), text
+    for text in ("что было сделано сегодня", "Вы сделали многое", "моя семья была рядом"):
+        assert not claude_service._leaks_in([text]), text
+
+
+def test_chat_teaser_is_asked_again_when_it_names_a_planet(monkeypatch):
+    from app.services import claude_service
+
+    answers = iter(["Ваш Юпитер силён.", "Вы умеете идти к своему."])
+    prompts = []
+
+    def create(**kwargs):
+        prompts.append(kwargs["messages"][0]["content"])
+        block = type("Block", (), {"type": "text", "text": next(answers)})()
+        return type("Response", (), {"content": [block]})()
+
+    monkeypatch.setattr(claude_service.client.messages, "create", create)
+    monkeypatch.setattr(claude_service.settings, "get_setting", lambda *a, **k: "")
+    block = {"id": "Sun", "facts": "", "quotes": [{"source": "s", "text": "t"}]}
+    assert claude_service.generate_jyotish_warm_teaser({"language": "Russisch"}, [block]) == "Вы умеете идти к своему."
+    assert "Юпитер" in prompts[1]
+
+
+def test_front_drops_an_empty_area_and_is_asked_again_when_a_part_is_missing(monkeypatch):
+    from app.services import claude_service
+
+    full = {"title": "T", "now": "N", "overview": {"strengths": "a", "attention": "b", "try": "c"},
+            "themes": [{"id": "work", "text": "w", "sources": []}, {"id": "money", "text": "", "sources": []}]}
+    answers = iter([{**full, "now": ""}, full])
+
+    def create(**kwargs):
+        block = type("Block", (), {"type": "tool_use", "input": next(answers)})()
+        return type("Response", (), {"content": [block], "stop_reason": "tool_use"})()
+
+    monkeypatch.setattr(claude_service.client.messages, "create", create)
+    monkeypatch.setattr(claude_service.settings, "get_setting", lambda *a, **k: "")
+    front = claude_service._front({}, [{"id": "Sun", "facts": "f"}], {"Sun": {"translation": "t"}}, [])
+    assert front["now"] == "N"
+    assert [theme["id"] for theme in front["themes"]] == ["work"]

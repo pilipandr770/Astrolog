@@ -5,6 +5,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from datetime import date, timedelta
 from unittest.mock import patch
 
+import pytest
+
 from app.services import report_generator
 
 
@@ -196,6 +198,7 @@ def test_generate_and_send_report_dispatches_to_jyotish_path(tmp_path):
     fake_effect = object()
 
     with patch.object(report_generator, "REPORTS_DIR", str(tmp_path)), \
+         patch.object(report_generator, "jyotish_book_language", return_value=None), \
          patch.object(report_generator.conversation_state, "get_or_create", return_value=_jyotish_state()), \
          patch.object(report_generator.conversation_state, "update") as mock_update, \
          patch.object(report_generator.natal_chart, "compute", return_value=_fake_chart_with_moon()), \
@@ -232,7 +235,8 @@ def test_generate_and_send_report_dispatches_to_jyotish_path(tmp_path):
 
 
 def test_generate_and_send_report_jyotish_fails_beyond_dasha_horizon():
-    with patch.object(report_generator.conversation_state, "get_or_create", return_value=_jyotish_state()), \
+    with patch.object(report_generator, "jyotish_book_language", return_value=None), \
+         patch.object(report_generator.conversation_state, "get_or_create", return_value=_jyotish_state()), \
          patch.object(report_generator.conversation_state, "update") as mock_update, \
          patch.object(report_generator.natal_chart, "compute", return_value=_fake_chart_with_moon()), \
          patch.object(report_generator.dasha, "compute_current_dasha", return_value={"mahadasha": None, "antardasha": None}), \
@@ -246,6 +250,7 @@ def test_generate_and_send_report_jyotish_fails_beyond_dasha_horizon():
 def test_compute_jyotish_today_snapshot_returns_dasha_and_effect():
     fake_effect = object()
     with patch.object(report_generator.natal_chart, "compute", return_value=_fake_chart_with_moon()), \
+         patch.object(report_generator, "jyotish_book_language", return_value=None), \
          patch.object(report_generator.dasha, "compute_current_dasha", return_value=_fake_current_dasha()), \
          patch.object(report_generator.jyotish, "get_dasha_effect", return_value=fake_effect):
         result = report_generator.compute_jyotish_today_snapshot(_jyotish_state())
@@ -253,6 +258,73 @@ def test_compute_jyotish_today_snapshot_returns_dasha_and_effect():
     assert result["mahadasha"] == _fake_current_dasha()["mahadasha"]
     assert result["antardasha"] == _fake_current_dasha()["antardasha"]
     assert result["effect"] is fake_effect
+
+
+def test_compute_jyotish_today_snapshot_leaves_out_the_other_source_for_book_reports():
+    with patch.object(report_generator.natal_chart, "compute", return_value=_fake_chart_with_moon()), \
+         patch.object(report_generator, "jyotish_book_language", return_value="ru"), \
+         patch.object(report_generator.dasha, "compute_current_dasha", return_value=_fake_current_dasha()), \
+         patch.object(report_generator.jyotish, "get_dasha_effect") as mock_effect:
+        result = report_generator.compute_jyotish_today_snapshot(_jyotish_state())
+
+    assert result["effect"] is None
+    mock_effect.assert_not_called()
+
+
+@pytest.mark.parametrize("changes, detected, expected", [
+    ({}, None, "de"),                                             # ohne Sprachsignal
+    ({"language_sample": "Привет!"}, "ru", "ru"),
+    ({"language_hint": "polish"}, "other", None),                 # keine Texte in dieser Sprache
+    ({"language_sample": "Привет!", "birth_time": "unbekannt"}, "ru", None),   # ohne Aszendenten
+])
+def test_jyotish_book_language(changes, detected, expected):
+    with patch.object(report_generator.claude_service, "detect_language_code", return_value=detected):
+        assert report_generator.jyotish_book_language({**_jyotish_state(), **changes}) == expected
+
+
+def test_jyotish_report_for_the_bot_comes_from_the_books(tmp_path):
+    signs = {"Sun": 1, "Moon": 3, "Mars": 0, "Mercury": 0, "Jupiter": 3, "Venus": 0, "Saturn": 9,
+             "Rahu": 10, "Ketu": 4}
+    chart = _fake_chart()
+    chart["houses"] = {
+        name: {"sign_index": sign, "degree": 10.0, "longitude": sign * 30 + 10.0, "house": (sign - 5) % 12 + 1}
+        for name, sign in signs.items()
+    }
+    chart["positions"] = {"Moon": {"longitude": 100.0}}
+
+    def fake_report(birth_data, blocks):
+        assert birth_data == {"language": "Russisch", "style": "warm"}
+        return {
+            "title": "Ваш путь", "now": "Сейчас время учиться.",
+            "overview": {"strengths": "Вы упорны.", "attention": "Берегите силы.", "try": "Делайте паузы."},
+            "themes": [{"id": "work", "text": "Дело вам по плечу.", "sources": ["Sun"]}],
+            "texts": {b["id"]: {"translation": "Перевод " + b["id"], "for_you": "Для вас"} for b in blocks},
+        }
+
+    state = {**_jyotish_state(), "language_sample": "Привет!"}
+    with patch.object(report_generator, "REPORTS_DIR", str(tmp_path)), \
+         patch.object(report_generator.conversation_state, "get_or_create", return_value=state), \
+         patch.object(report_generator.conversation_state, "update") as mock_update, \
+         patch.object(report_generator.natal_chart, "compute", return_value=chart), \
+         patch.object(report_generator.claude_service, "detect_language_code", return_value="ru"), \
+         patch.object(report_generator.claude_service, "generate_jyotish_book_report", side_effect=fake_report), \
+         patch.object(report_generator.claude_service, "generate_jyotish_interpretation") as mock_free, \
+         patch.object(report_generator.pdf_generator, "generate_jyotish_book_pdf") as mock_pdf, \
+         patch.object(report_generator.gift, "offer") as mock_gift, \
+         patch.object(report_generator.messaging, "send_document") as mock_doc:
+        assert report_generator.generate_and_send_report("491234567") is True
+
+    mock_free.assert_not_called()
+    path, meta = mock_pdf.call_args[0][:2]
+    assert path == str(tmp_path / "report_491234567.pdf")
+    assert meta == {"date": "15.05.1990", "time": "14:30", "place": "Berlin, Deutschland"}
+    assert mock_doc.call_args[0][1] == path
+    text = mock_update.call_args.kwargs["last_interpretation"]
+    for part in ("Ваш путь", "Вы упорны.", "Дело вам по плечу.", "Сейчас время учиться.", "Перевод lagna"):
+        assert part in text
+    expected_end = (date.today() + timedelta(days=report_generator.CALENDAR_DAYS - 1)).isoformat()
+    assert mock_update.call_args.kwargs["report_calendar_end_date"] == expected_end
+    mock_gift.assert_called_once_with("491234567", path, text, "jyotish")
 
 
 def test_compute_jyotish_today_snapshot_returns_none_beyond_horizon():

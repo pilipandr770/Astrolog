@@ -133,6 +133,7 @@ def test_send_jyotish_teaser_computes_dasha_and_sends_text():
 
     with patch.object(dialog_manager, "messaging") as mock_msg, \
          patch.object(dialog_manager.natal_chart, "compute", return_value=fake_chart), \
+         patch.object(dialog_manager.report_generator, "jyotish_book_language", return_value=None), \
          patch.object(dialog_manager.dasha, "compute_current_dasha", return_value=fake_current) as mock_dasha, \
          patch.object(dialog_manager.jyotish, "get_dasha_effect", return_value=fake_effect) as mock_effect, \
          patch.object(dialog_manager.claude_service, "generate_jyotish_teaser", return_value="Teaser!") as mock_gen:
@@ -142,6 +143,27 @@ def test_send_jyotish_teaser_computes_dasha_and_sends_text():
     mock_effect.assert_called_once_with("Sun", "Moon")
     mock_gen.assert_called_once_with(state, fake_current["mahadasha"], fake_current["antardasha"], fake_effect)
     mock_msg.send_text.assert_called_once_with("491234567", "Teaser!", localize=False)
+
+
+def test_send_jyotish_teaser_from_the_books():
+    state = {
+        "birth_date": "1990-05-15", "birth_time": "14:30", "birth_place": "Berlin",
+        "birth_lat": 52.52, "birth_lon": 13.405, "birth_tz": "Europe/Berlin",
+    }
+    fake_chart = {"positions": {"Moon": {"longitude": 45.0}}, "houses": {"Moon": {}}}
+    fake_current = {"mahadasha": {"lord": "Sun"}, "antardasha": {"lord": "Moon"}}
+
+    with patch.object(dialog_manager, "messaging") as mock_msg, \
+         patch.object(dialog_manager.natal_chart, "compute", return_value=fake_chart), \
+         patch.object(dialog_manager.dasha, "compute_current_dasha", return_value=fake_current), \
+         patch.object(dialog_manager.report_generator, "jyotish_book_language", return_value="de"), \
+         patch.object(dialog_manager.report_generator, "jyotish_book_teaser", return_value="Aus dem Buch") as mock_book, \
+         patch.object(dialog_manager.claude_service, "generate_jyotish_teaser") as mock_free:
+        dialog_manager._send_jyotish_teaser("491234567", state)
+
+    mock_book.assert_called_once_with(state, fake_chart["houses"], "de")
+    mock_free.assert_not_called()
+    mock_msg.send_text.assert_called_once_with("491234567", "Aus dem Buch", localize=False)
 
 
 def test_send_jyotish_teaser_skips_silently_beyond_horizon():

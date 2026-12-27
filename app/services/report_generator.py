@@ -45,6 +45,63 @@ REPORTS_DIR = os.path.join(os.path.dirname(Config.DATABASE_PATH), "reports")
 
 CALENDAR_DAYS = 30
 
+# Sprachen, in denen der Jyotish-Bericht wie auf der Website aus zwei Büchern
+# entsteht (app/web/jyotish.py); der Name geht so an Claude
+BOOK_LANGUAGES = {"de": "Deutsch", "ru": "Russisch", "uk": "Ukrainisch", "en": "Englisch"}
+
+
+def jyotish_book_language(state: dict) -> str | None:
+    """
+    Sprachcode, wenn Kostprobe und Bericht aus den Büchern kommen; None = bisheriger
+    Weg. Beide Bücher gehen vom Aszendenten aus, also nicht ohne Geburtszeit.
+    """
+    if state.get("birth_time") == "unbekannt":
+        return None
+    signal = translator.language_signal(state)
+    if not signal:
+        return "de"
+    code = claude_service.detect_language_code(signal)
+    return code if code in BOOK_LANGUAGES else None
+
+
+def _book_reading(state: dict, houses: dict, lang: str) -> dict:
+    """Die Angaben in der Form, in der die Website ein Horoskop speichert."""
+    return {"lang": lang, "data": json.dumps({
+        "houses": houses, "birth_date": state["birth_date"], "birth_time": state["birth_time"],
+        "birth_place": state["birth_place"],
+    })}
+
+
+def jyotish_book_teaser(state: dict, houses: dict, lang: str) -> str:
+    from app.web import jyotish as web_jyotish    # app.web braucht seinerseits dieses Modul
+
+    return web_jyotish.chat_teaser(_book_reading(state, houses, lang), BOOK_LANGUAGES[lang], style=state.get("style"))
+
+
+def _book_text(shown: dict) -> str:
+    """Der Bericht als Text — Grundlage für Rückfragen (dritte Rolle)."""
+    parts = [f"# {shown['title']}"]
+    for part in shown["overview"]:
+        parts.append("\n".join([f"## {part['heading']}", *part["paragraphs"]]))
+    for theme in shown["themes"]:
+        parts.append("\n".join([f"## {theme['heading']}", *theme["paragraphs"]]))
+    parts.append("\n".join([*shown["now"], *shown["periods"]]))
+    for section in shown["sections"]:
+        lines = [f"## {section['heading']}", *section["facts"]]
+        lines += [section[key] for key in ("translation", "for_you") if section.get(key)]
+        parts.append("\n".join(lines))
+    parts.append("\n".join(f"{a['planet']}: {a['start']}–{a['end']}, {a['mark']}" for a in shown["antardashas"]))
+    return "\n\n".join(parts)
+
+
+def _write_jyotish_book(pdf_path: str, state: dict, houses: dict, lang: str) -> str:
+    """Derselbe Bericht wie auf der Website. Gibt ihn als Text zurück."""
+    from app.web import jyotish as web_jyotish
+
+    result = web_jyotish.make_report(
+        _book_reading(state, houses, lang), BOOK_LANGUAGES[lang], pdf_path, style=state.get("style"))
+    return _book_text(web_jyotish.present(result, lang))
+
 
 def compute_today_snapshot(state: dict, target_date: date | None = None) -> dict | None:
     """
@@ -85,7 +142,9 @@ def compute_jyotish_today_snapshot(state: dict, target_date: date | None = None)
         current = dasha.compute_current_dasha(moon_longitude, birth_date, target_date or date.today())
         if current["mahadasha"] is None or current["antardasha"] is None:
             return None
-        effect = jyotish.get_dasha_effect(current["mahadasha"]["lord"], current["antardasha"]["lord"])
+        # Ein Bericht aus den Büchern mischt sich nicht mit den Deutungen der anderen Quelle
+        effect = None if jyotish_book_language(state) else jyotish.get_dasha_effect(
+            current["mahadasha"]["lord"], current["antardasha"]["lord"])
         return {"mahadasha": current["mahadasha"], "antardasha": current["antardasha"], "effect": effect}
     except Exception:
         logger.exception("Jyotish-Tages-Snapshot fehlgeschlagen für Bericht-Chat")
@@ -230,66 +289,80 @@ def _generate_and_send_lal_kitab(phone: str, state: dict) -> bool:
     return True
 
 
+def _write_jyotish_free(phone: str, pdf_path: str, state: dict, chart: dict):
+    """
+    Bisheriger Weg (ohne Geburtszeit oder in einer anderen Sprache): Claude schreibt
+    den Bericht aus den Effekten je Planetenpaar. Gibt (Text, Ende des Zeitplans) zurück.
+    """
+    moon_longitude = chart["positions"]["Moon"]["longitude"]
+    birth_date = date.fromisoformat(state["birth_date"])
+
+    report_start = date.today()
+    current = dasha.compute_current_dasha(moon_longitude, birth_date, report_start)
+    mahadasha, antardasha = current["mahadasha"], current["antardasha"]
+    if mahadasha is None or antardasha is None:
+        raise ValueError("Dasha-Berechnung außerhalb des berechneten Horizonts")
+
+    effect = jyotish.get_dasha_effect(mahadasha["lord"], antardasha["lord"])
+
+    # 30-Tage-Zeitplan: Fehler hier sind nicht fatal — der Bericht geht
+    # dann ohne Zeitplan-Tabelle raus (Analog zum Lal-Kitab-Kalender).
+    segments = None
+    calendar_end_date = None
+    try:
+        segments = dasha.compute_month_segments(
+            moon_longitude, birth_date, start_date=report_start, days=CALENDAR_DAYS
+        )
+        calendar_end_date = report_start + timedelta(days=CALENDAR_DAYS - 1)
+    except Exception:
+        logger.exception(
+            "Dasha-Monatsplan-Berechnung fehlgeschlagen für %s — Bericht ohne Zeitplan", phone
+        )
+
+    interpretation = claude_service.generate_jyotish_interpretation(
+        state, chart["houses"], mahadasha, antardasha, effect, month_segments=segments,
+    )
+
+    birth_date_display = birth_date.strftime("%d.%m.%Y")
+    birth_time_display = state["birth_time"]
+    if chart["is_time_approximate"]:
+        birth_time_display += " (~12:00)"
+
+    pdf_generator.generate_jyotish_report_pdf(
+        pdf_path,
+        {
+            "date": birth_date_display,
+            "time": birth_time_display,
+            "place": _short_place(state["birth_place"]),
+        },
+        interpretation,
+        segments=segments,
+        houses=chart["houses"],
+        mahadashas=dasha.compute_mahadasha_sequence(moon_longitude, birth_date),
+        antardashas=dasha.compute_antardasha_sequence(mahadasha),
+        birth_date=birth_date,
+        today=report_start,
+    )
+    return interpretation, calendar_end_date
+
+
 def _generate_and_send_jyotish(phone: str, state: dict) -> bool:
     """
     Jyotish-Pendant zu _generate_and_send_lal_kitab() — eigener Pfad, siehe
-    docs/TODO.md Punkt 10. Nutzt dasha.py/jyotish.py statt lal_kitab.py/
-    transit_forecast.py, und pdf_generator.generate_jyotish_report_pdf()
-    statt generate_report_pdf().
+    docs/TODO.md Punkt 10. Mit Geburtszeit und in einer der vier Sprachen der
+    Website aus zwei Büchern, sonst _write_jyotish_free().
     """
     try:
         chart = natal_chart.compute(state)
-        moon_longitude = chart["positions"]["Moon"]["longitude"]
-        birth_date = date.fromisoformat(state["birth_date"])
-
-        report_start = date.today()
-        current = dasha.compute_current_dasha(moon_longitude, birth_date, report_start)
-        mahadasha, antardasha = current["mahadasha"], current["antardasha"]
-        if mahadasha is None or antardasha is None:
-            raise ValueError("Dasha-Berechnung außerhalb des berechneten Horizonts")
-
-        effect = jyotish.get_dasha_effect(mahadasha["lord"], antardasha["lord"])
-
-        # 30-Tage-Zeitplan: Fehler hier sind nicht fatal — der Bericht geht
-        # dann ohne Zeitplan-Tabelle raus (Analog zum Lal-Kitab-Kalender).
-        segments = None
-        calendar_end_date = None
-        try:
-            segments = dasha.compute_month_segments(
-                moon_longitude, birth_date, start_date=report_start, days=CALENDAR_DAYS
-            )
-            calendar_end_date = report_start + timedelta(days=CALENDAR_DAYS - 1)
-        except Exception:
-            logger.exception(
-                "Dasha-Monatsplan-Berechnung fehlgeschlagen für %s — Bericht ohne Zeitplan", phone
-            )
-
-        interpretation = claude_service.generate_jyotish_interpretation(
-            state, chart["houses"], mahadasha, antardasha, effect, month_segments=segments,
-        )
-
-        birth_date_display = birth_date.strftime("%d.%m.%Y")
-        birth_time_display = state["birth_time"]
-        if chart["is_time_approximate"]:
-            birth_time_display += " (~12:00)"
-
         os.makedirs(REPORTS_DIR, exist_ok=True)
         pdf_path = os.path.join(REPORTS_DIR, f"report_{phone}.pdf")
-        pdf_generator.generate_jyotish_report_pdf(
-            pdf_path,
-            {
-                "date": birth_date_display,
-                "time": birth_time_display,
-                "place": _short_place(state["birth_place"]),
-            },
-            interpretation,
-            segments=segments,
-            houses=chart["houses"],
-            mahadashas=dasha.compute_mahadasha_sequence(moon_longitude, birth_date),
-            antardashas=dasha.compute_antardasha_sequence(mahadasha),
-            birth_date=birth_date,
-            today=report_start,
-        )
+
+        lang = jyotish_book_language(state)
+        if lang:
+            interpretation = _write_jyotish_book(pdf_path, state, chart["houses"], lang)
+            calendar_end_date = date.today() + timedelta(days=CALENDAR_DAYS - 1)
+        else:
+            interpretation, calendar_end_date = _write_jyotish_free(phone, pdf_path, state, chart)
 
         messaging.send_document(
             phone,

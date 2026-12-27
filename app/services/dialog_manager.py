@@ -583,12 +583,15 @@ def _send_jyotish_teaser(phone: str, state: dict) -> None:
     if current["mahadasha"] is None or current["antardasha"] is None:
         return  # außerhalb des berechneten Horizonts (siehe dasha.compute_current_dasha)
 
-    effect = jyotish.get_dasha_effect(current["mahadasha"]["lord"], current["antardasha"]["lord"])
-
     try:
-        teaser_text = claude_service.generate_jyotish_teaser(
-            state, current["mahadasha"], current["antardasha"], effect
-        )
+        lang = report_generator.jyotish_book_language(state)
+        if lang:
+            teaser_text = report_generator.jyotish_book_teaser(state, chart["houses"], lang)
+        else:
+            effect = jyotish.get_dasha_effect(current["mahadasha"]["lord"], current["antardasha"]["lord"])
+            teaser_text = claude_service.generate_jyotish_teaser(
+                state, current["mahadasha"], current["antardasha"], effect
+            )
     except Exception:
         logger.exception("Jyotish-Teaser-Text-Generierung fehlgeschlagen für %s", phone)
         return

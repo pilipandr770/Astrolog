@@ -8,6 +8,7 @@ TODO: промпт не финализирован, нужно протести�
 из lal_kitab.py и откалибровать тон/длину под целевую аудиторию продукта.
 """
 import re
+from functools import lru_cache
 
 import anthropic
 import logging
@@ -101,8 +102,8 @@ ASTRO_METHODS = {
     "jyotish": {
         "label": "Jyotish (Vimshottari Dasha)",
         "description": (
-            "Klassische vedische Astrologie nach dem Brihat Parashara Hora "
-            "Shastra — arbeitet mit den großen und kleinen Planeten-Zeitperioden "
+            "Klassische vedische Astrologie nach den Büchern Brihat Jataka und Jataka "
+            "Chandrika — arbeitet mit den großen und kleinen Planeten-Zeitperioden "
             "(Maha-/Antardasha) des Lebens: welcher Planet gerade 'die Regie' "
             "über eine Lebensphase führt und was das bedeutet, inklusive der "
             "Perioden, die im kommenden Monat aktiv sind oder wechseln."
@@ -206,8 +207,8 @@ astronomischen Berechnungsprogramm (Swiss Ephemeris) exakt berechnet — das ist
 überprüfbare Astronomie/Mathematik, keine Vermutung. Das gilt für BEIDE Methoden \
 gleichermaßen.
 - Die BEDEUTUNG dieser Positionen folgt den Regeln der gewählten Methode — keine \
-frei erfundenen Deutungen. Bei Jyotish wird sie aus einem anerkannten historischen \
-Werk dieser Schule abgeleitet (Brihat Parashara Hora Shastra).
+frei erfundenen Deutungen. Bei Jyotish stammt sie aus zwei alten Büchern, Brihat \
+Jataka und Jataka Chandrika (ohne genaue Geburtszeit: aus Brihat Parashara Hora Shastra).
 - {LAL_KITAB_SOURCE_RULE}
 - Ablauf: zuerst die Methode klären (siehe oben), dann Geburtsdatum, -zeit und \
 -ort → kostenlose kurze Kostprobe (1-2 Erkenntnisse aus der Karte, in der \
@@ -992,6 +993,33 @@ def _jyotish_block_text(block: dict) -> str:
     return f"Abschnitt {block['id']}\nZur Karte: {block['facts']}\n{quotes}"
 
 
+_LANGUAGE_TOOL = {
+    "name": "set_language",
+    "description": "Die Sprache des Kunden angeben.",
+    "strict": True,
+    "input_schema": {
+        "type": "object", "additionalProperties": False, "required": ["code"],
+        "properties": {"code": {"type": "string", "enum": ["de", "ru", "uk", "en", "other"]}},
+    },
+}
+
+
+@lru_cache(maxsize=1024)
+def detect_language_code(signal: str) -> str:
+    """signal wie in translator.language_signal(): Sprachcode, Sprachname oder Textprobe."""
+    response = client.messages.create(
+        model=Config.TRANSLATE_MODEL,
+        max_tokens=100,
+        system=("Nenne die Sprache eines Kunden. Du bekommst einen Sprachcode, einen Sprachnamen oder eine "
+                "Textprobe. Lässt sie sich nicht erkennen (nur Zahlen, ein Datum oder ein Ortsname): de."),
+        tools=[_LANGUAGE_TOOL],
+        tool_choice={"type": "tool", "name": "set_language"},
+        messages=[{"role": "user", "content": signal}],
+    )
+    answer = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
+    return str(answer.get("code") or "other")
+
+
 def generate_jyotish_book_teaser(birth_data: dict, blocks: list[dict]) -> str:
     """blocks: [{"id", "facts", "quotes": [{"source", "text"}]}] — Aszendent und laufende Periode."""
     response = client.messages.create(
@@ -1082,7 +1110,8 @@ stell ihn vorsichtig hin, ohne den Widerspruch zu erklären.
 - Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
 Das Geschlecht der Person ist unbekannt. Deshalb keine Adjektive und Partizipien in der Einzahl \
 über sie — russisch nicht «быть внимательным», «оставаться верным себе», sondern «уделять \
-внимание», «не изменять себе»; ukrainisch ebenso.
+внимание», «не изменять себе»; ukrainisch ebenso. Auch keine Vergangenheitsform in der Einzahl, \
+auch nicht in Sätzen in der Ich-Form — nicht «что я сделал», sondern «что было сделано».
 - Die Abschnitte maha und antar gehören nur zu "now". In den Lebensbereichen kommt die jetzige \
 Lebenszeit nicht vor.
 - Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, grammatisch einwandfrei, keine Emojis, \
@@ -1154,10 +1183,18 @@ _INFORMAL = re.compile(
 )
 
 
-def _front_leaks(front: dict) -> list[str]:
-    texts = [front["title"], *front["overview"].values(), front["now"], *(t["text"] for t in front["themes"])]
+# "что я сделал" / "що я зробив": verrät ein Geschlecht
+_GENDERED = re.compile(r"\bя\s+(?:не\s+)?[а-яіїєё]+(?:[аяиеёу]л|[аяи]в)(?:а|ся|ась)?\b", re.I)
+
+
+def _leaks_in(texts: list) -> list[str]:
     return sorted({match.group(0) for text in texts
-                   for pattern in (_FRONT_LEAKS, _INFORMAL) for match in pattern.finditer(str(text))})
+                   for pattern in (_FRONT_LEAKS, _INFORMAL, _GENDERED) for match in pattern.finditer(str(text))})
+
+
+def _front_leaks(front: dict) -> list[str]:
+    return _leaks_in([
+        front["title"], *front["overview"].values(), front["now"], *(t["text"] for t in front["themes"])])
 
 
 _ADDRESS_TOOL = {
@@ -1262,16 +1299,50 @@ def _ask_for_front(birth_data: dict, blocks: list[dict], filled: dict, leaks: li
     )
     front = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
     overview, themes = front.get("overview"), front.get("themes")
-    complete = (
-        str(front.get("title") or "").strip() and str(front.get("now") or "").strip()
-        and isinstance(overview, dict) and all(str(overview.get(part) or "").strip() for part in OVERVIEW_PARTS)
-        and isinstance(themes, list) and themes
-        and all(isinstance(t, dict) and t.get("id") in JYOTISH_THEMES and str(t.get("text") or "").strip()
-                for t in themes)
-    )
-    if not complete:
-        raise ValueError(f"Jyotish-Vorderteil unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
-    return front
+    # Das Schema erzwingt keine Inhalte: ein Bereich ohne Text entfällt, der Rest muss dastehen
+    themes = [t for t in themes if isinstance(t, dict) and t.get("id") in JYOTISH_THEMES
+              and str(t.get("text") or "").strip()] if isinstance(themes, list) else []
+    overview = overview if isinstance(overview, dict) else {}
+    missing = [key for key in ("title", "now") if not str(front.get(key) or "").strip()]
+    missing += [part for part in OVERVIEW_PARTS if not str(overview.get(part) or "").strip()]
+    missing += [] if themes else ["themes"]
+    if missing:
+        raise ValueError(f"Jyotish-Vorderteil unvollständig: {', '.join(missing)} "
+                         f"(stop_reason={getattr(response, 'stop_reason', None)})")
+    return {**front, "themes": themes}
+
+
+def _front(birth_data: dict, blocks: list[dict], filled: dict, leaks: list[str]) -> dict:
+    """Kommt der vordere Teil unvollständig, wird er einmal neu verlangt — die Übersetzungen bleiben."""
+    try:
+        return _ask_for_front(birth_data, blocks, filled, leaks)
+    except ValueError as error:
+        logger.warning("%s — neuer Versuch", error)
+        return _ask_for_front(birth_data, blocks, filled, leaks)
+
+
+def generate_jyotish_warm_teaser(birth_data: dict, blocks: list[dict]) -> str:
+    """Kostprobe im Bot: derselbe Ton wie vorn im Bericht, aus denselben Stellen."""
+    def ask(leaks: list[str]) -> str:
+        again = f" Diese Wörter dürfen nicht vorkommen: {', '.join(leaks)}." if leaks else ""
+        response = client.messages.create(
+            model=Config.ANTHROPIC_MODEL,
+            max_tokens=600,
+            system=_with_extra_instructions(_FRONT_RULES),
+            messages=[{"role": "user", "content": (
+                f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n"
+                f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n"
+                + "\n\n".join(_jyotish_block_text(block) for block in blocks)
+                + "\n\nSchreibe statt des Berichts nur eine Kostprobe für den Chat: 60-90 Wörter in 2 kurzen "
+                  "Absätzen, zuerst etwas Starkes an der Person, dann die jetzige Lebenszeit. Ohne Überschrift, "
+                  "ohne Jahreszahlen und ohne zu sagen, wie lange etwas dauert, kein Angebot, keine Preise, sprich nicht über dich selbst." + again
+            )}],
+        )
+        return "".join(b.text for b in response.content if b.type == "text").strip()
+
+    text = ask([])
+    leaks = _leaks_in([text])
+    return ask(leaks) if leaks else text
 
 
 def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
@@ -1286,10 +1357,10 @@ def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
         raise ValueError(f"Jyotish-Antwort unvollständig (stop_reason={stop_reason})")
     _use_polite_address(filled)
 
-    front = _ask_for_front(birth_data, blocks, filled, [])
+    front = _front(birth_data, blocks, filled, [])
     leaks = _front_leaks(front)
     if leaks:
-        front = _ask_for_front(birth_data, blocks, filled, leaks)
+        front = _front(birth_data, blocks, filled, leaks)
         if _front_leaks(front):
             logger.warning("Jyotish-Vorderteil nennt noch: %s", ", ".join(_front_leaks(front)))
 

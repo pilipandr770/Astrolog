@@ -69,6 +69,11 @@ def _for_model(block: dict, analysis: dict, lang: str) -> dict:
     }
 
 
+def _request(language: str, style: str | None) -> dict:
+    """Sprache und (nur aus dem Bot) der gewählte Ton."""
+    return {"language": language, **({"style": style} if style else {})}
+
+
 def teaser(reading: dict, language: str) -> str:
     from app.services import claude_service
 
@@ -77,12 +82,22 @@ def teaser(reading: dict, language: str) -> str:
     return claude_service.generate_jyotish_book_teaser({"language": language}, blocks)
 
 
-def make_report(reading: dict, language: str, path: str) -> dict:
+def chat_teaser(reading: dict, language: str, style: str | None = None) -> str:
+    """Kostprobe im Bot: ohne Fachwörter. Sonne und Mond sagen am meisten über die Person."""
+    from app.services import claude_service
+
+    analysis = analyze(reading)
+    blocks = [_for_model(b, analysis, reading["lang"]) for b in analysis["blocks"]
+              if b["id"] in ("Sun", "Moon", "maha", "antar") and b["quotes"]]
+    return claude_service.generate_jyotish_warm_teaser(_request(language, style), blocks)
+
+
+def make_report(reading: dict, language: str, path: str, style: str | None = None) -> dict:
     from app.services import claude_service, pdf_generator, report_generator
 
     analysis = analyze(reading)
     model = claude_service.generate_jyotish_book_report(
-        {"language": language},
+        _request(language, style),
         [_for_model(block, analysis, reading["lang"]) for block in analysis["blocks"] if block["quotes"]],
     )
     result = {**analysis, "model": model}
