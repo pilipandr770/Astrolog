@@ -60,7 +60,10 @@ def test_generate_sales_reply_not_ready_without_tool_call():
     assert text == "Klar, frag gern weiter!"
     assert ready is False
     assert method is None
-    assert mock_create.call_args.kwargs["tools"] == [claude_service.START_INTAKE_TOOL]
+    enum = mock_create.call_args.kwargs["tools"][0]["input_schema"]["properties"]["method"]["enum"]
+    assert enum == ["lal_kitab", "jyotish", "numerology"]
+    # das gemeinsame Tool bleibt unverändert (Felix nutzt ASTRO_METHODS)
+    assert claude_service.START_INTAKE_TOOL["input_schema"]["properties"]["method"]["enum"] == ["lal_kitab", "jyotish"]
     sent_messages = mock_create.call_args.kwargs["messages"]
     assert sent_messages[-1] == {"role": "user", "content": "Was kostet das?"}
 

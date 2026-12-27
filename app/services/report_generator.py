@@ -22,7 +22,7 @@ import threading
 from datetime import date, timedelta
 
 from app.config import Config
-from app.models import conversation_state
+from app.models import conversation_state, orders
 from app.services import (
     claude_service,
     dasha,
@@ -101,6 +101,80 @@ def _write_jyotish_book(pdf_path: str, state: dict, houses: dict, lang: str) -> 
     result = web_jyotish.make_report(
         _book_reading(state, houses, lang), BOOK_LANGUAGES[lang], pdf_path, style=state.get("style"))
     return _book_text(web_jyotish.present(result, lang))
+
+
+# Angaben, die mit jedem Bericht in «Meine Bestellungen» bleiben
+_ORDER_DATA = ("birth_date", "birth_time", "birth_place", "birth_lat", "birth_lon", "birth_tz", "style")
+
+
+def _remember(phone: str, state: dict, service: str, pdf_path: str, context: str,
+              calendar_end: str | None = None) -> None:
+    """Nach der Zustellung. Ein Fehler hier darf die Zustellung nie kippen."""
+    try:
+        data = {key: state.get(key) for key in _ORDER_DATA} | {"report_calendar_end_date": calendar_end}
+        if service == "numerology":
+            data["full_name"] = state.get("full_name")
+        conversation_state.update(phone, current_order=orders.add(phone, service, pdf_path, context, data))
+    except Exception:
+        conversation_state.update(phone, current_order=None)
+        logger.exception("Bestellung konnte nicht gespeichert werden (%s)", phone)
+
+
+def chosen_code(state: dict) -> str | None:
+    """Kürzel der im Menü gewählten Sprache."""
+    return next((code for code, name in BOOK_LANGUAGES.items() if name == state.get("language")), None)
+
+
+def numerology_reading(state: dict) -> dict:
+    """Die Angaben in der Form, in der die Website Zahlen speichert."""
+    return {"service": "numerology", "lang": chosen_code(state) or "de", "data": json.dumps(
+        {"name": state["full_name"], "birth_date": state["birth_date"]})}
+
+
+def numerology_teaser(state: dict) -> str:
+    from app.web import numerology as web_numerology    # app.web braucht seinerseits dieses Modul
+
+    reading = numerology_reading(state)
+    return web_numerology.teaser(reading, BOOK_LANGUAGES[reading["lang"]])
+
+
+def _generate_and_send_numerology(phone: str, state: dict) -> bool:
+    """Derselbe Bericht wie auf der Website."""
+    from app.web import consult, numerology as web_numerology
+
+    try:
+        os.makedirs(REPORTS_DIR, exist_ok=True)
+        pdf_path = os.path.join(REPORTS_DIR, f"report_{phone}.pdf")
+        reading = numerology_reading(state)
+        result = web_numerology.make_report(reading, BOOK_LANGUAGES[reading["lang"]], pdf_path)
+        report_text = consult.context({**reading, "interpretation": json.dumps(result)})
+
+        messaging.send_document(
+            phone, pdf_path, "Numerologie.pdf",
+            caption="Hier ist dein Bericht. 🌙 Hast du Fragen dazu, schreib sie mir einfach.",
+        )
+    except Exception:
+        logger.exception("Numerologie-Pipeline fehlgeschlagen für %s", phone)
+        try:
+            messaging.send_text(
+                phone,
+                "Bei der Erstellung deines Berichts ist leider ein Fehler "
+                "aufgetreten. Keine Sorge — deine Zahlung ist registriert. "
+                "Schreib mir einfach eine beliebige Nachricht, dann versuche "
+                "ich es sofort noch einmal.",
+            )
+        except Exception:
+            logger.exception("Fehlerbenachrichtigung an %s fehlgeschlagen", phone)
+        return False
+
+    conversation_state.update(
+        phone, state="report_sent", last_interpretation=report_text,
+        post_report_chat_history=None, report_calendar_end_date=None,
+    )
+    _remember(phone, state, "numerology", pdf_path, report_text)
+    logger.info("Numerologie-Bericht erfolgreich an %s gesendet.", phone)
+    gift.offer(phone, pdf_path, report_text, "numerology", lang=chosen_code(state))
+    return True
 
 
 def compute_today_snapshot(state: dict, target_date: date | None = None) -> dict | None:
@@ -197,6 +271,8 @@ def _generate_and_send(phone: str) -> bool:
         return _generate_and_send_tarot(phone, state)
     if state.get("astro_method") == "jyotish":
         return _generate_and_send_jyotish(phone, state)
+    if state.get("astro_method") == "numerology":
+        return _generate_and_send_numerology(phone, state)
     return _generate_and_send_lal_kitab(phone, state)
 
 
@@ -284,8 +360,10 @@ def _generate_and_send_lal_kitab(phone: str, state: dict) -> bool:
         post_report_chat_history=None,
         report_calendar_end_date=calendar_end_date.isoformat() if calendar_end_date else None,
     )
+    _remember(phone, state, "lal_kitab", pdf_path, interpretation,
+              calendar_end_date.isoformat() if calendar_end_date else None)
     logger.info("Bericht erfolgreich an %s gesendet.", phone)
-    gift.offer(phone, pdf_path, interpretation, "lalkitab")
+    gift.offer(phone, pdf_path, interpretation, "lalkitab", lang=chosen_code(state))
     return True
 
 
@@ -389,8 +467,10 @@ def _generate_and_send_jyotish(phone: str, state: dict) -> bool:
         post_report_chat_history=None,
         report_calendar_end_date=calendar_end_date.isoformat() if calendar_end_date else None,
     )
+    _remember(phone, state, "jyotish", pdf_path, interpretation,
+              calendar_end_date.isoformat() if calendar_end_date else None)
     logger.info("Jyotish-Bericht erfolgreich an %s gesendet.", phone)
-    gift.offer(phone, pdf_path, interpretation, "jyotish")
+    gift.offer(phone, pdf_path, interpretation, "jyotish", lang=chosen_code(state))
     return True
 
 
@@ -455,6 +535,7 @@ def _generate_and_send_tarot(phone: str, state: dict) -> bool:
         phone, state="report_sent", last_interpretation=_tarot_text(question, spread, reading),
         post_report_chat_history=None, report_calendar_end_date=None,
     )
+    _remember(phone, state, tarot.METHOD, pdf_path, _tarot_text(question, spread, reading))
     logger.info("Tarot-Legung erfolgreich an %s gesendet.", phone)
-    gift.offer(phone, pdf_path, reading["summary"], "tarot")
+    gift.offer(phone, pdf_path, reading["summary"], "tarot", lang=chosen_code(state))
     return True

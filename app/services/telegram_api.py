@@ -48,13 +48,31 @@ def send_document(chat_id: str, file_path: str, filename: str, caption: str = ""
 
 
 def send_buttons(chat_id: str, text: str, buttons: list[tuple[str, str]]) -> dict:
-    """buttons: (Beschriftung, callback_data) — je ein Knopf pro Zeile."""
-    payload = {
-        "chat_id": chat_id,
-        "text": text,
-        "reply_markup": {"inline_keyboard": [[{"text": label, "callback_data": data}] for label, data in buttons]},
-    }
+    """buttons: (Beschriftung, callback_data oder https-Link) — je ein Knopf pro Zeile."""
+    rows = [[{"text": label, ("url" if data.startswith("https://") else "callback_data"): data}]
+            for label, data in buttons]
+    payload = {"chat_id": chat_id, "text": text, "reply_markup": {"inline_keyboard": rows}}
     response = requests.post(f"{BASE_URL}/sendMessage", json=payload, timeout=20)
+    response.raise_for_status()
+    return response.json()
+
+
+def send_keyboard(chat_id: str, text: str, labels: list[str]) -> dict:
+    """Feste Tastatur unter dem Eingabefeld; ein Druck schickt die Beschriftung als Text."""
+    payload = {"chat_id": chat_id, "text": text, "reply_markup": {
+        "keyboard": [[{"text": label} for label in labels]], "resize_keyboard": True, "is_persistent": True,
+    }}
+    response = requests.post(f"{BASE_URL}/sendMessage", json=payload, timeout=20)
+    response.raise_for_status()
+    return response.json()
+
+
+def set_commands(commands: list[tuple[str, str]], language_code: str = "") -> dict:
+    """Die Befehlsliste hinter dem «Menü»-Knopf von Telegram, je Sprache."""
+    payload = {"commands": [{"command": name, "description": text} for name, text in commands]}
+    if language_code:
+        payload["language_code"] = language_code
+    response = requests.post(f"{BASE_URL}/setMyCommands", json=payload, timeout=20)
     response.raise_for_status()
     return response.json()
 

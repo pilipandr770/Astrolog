@@ -71,6 +71,19 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT
 );
 
+-- Bezahlte Berichte aus dem Bot: «Meine Bestellungen» (app/models/orders.py)
+CREATE TABLE IF NOT EXISTS bot_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT NOT NULL,
+    service TEXT NOT NULL,
+    context TEXT NOT NULL,
+    data TEXT,
+    history TEXT,
+    questions INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS bot_orders_phone ON bot_orders (phone);
+
 -- Website (app/web): Kunden, Login-Links, Legungen, Tageslimits, Widerrufe
 CREATE TABLE IF NOT EXISTS web_users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -200,6 +213,10 @@ def init_db():
     _ensure_column(conn, "conversations", "ai_notice_at", "TEXT")
     for column in ("tarot_question", "tarot_deck", "tarot_spread"):
         _ensure_column(conn, "conversations", column, "TEXT")
+    # Menü: Name für die Numerologie, Bericht der laufenden Rückfragen, Zahlen-Knöpfe (WhatsApp)
+    _ensure_column(conn, "conversations", "full_name", "TEXT")
+    _ensure_column(conn, "conversations", "current_order", "INTEGER")
+    _ensure_column(conn, "conversations", "menu_options", "TEXT")
     _ensure_column(conn, "web_readings", "result_lang", "TEXT")
     _ensure_column(conn, "web_readings", "service", "TEXT NOT NULL DEFAULT 'tarot'")
     _ensure_column(conn, "web_readings", "data", "TEXT")

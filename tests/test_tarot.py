@@ -35,6 +35,7 @@ def db(tmp_path, monkeypatch):
     monkeypatch.setattr(dialog_manager, "_capture_language_signal", lambda *a: None)
     init_db()
     conversation_state.get_or_create(PHONE)
+    conversation_state.update(PHONE, language="Deutsch")
 
 
 def _fake_reading(spread):
@@ -146,9 +147,11 @@ def test_whole_path_question_shuffle_draw_payment_link(db):
         send_image.assert_called_once()
         assert checkout.call_args.kwargs["price_eur"] == "4.99"
         assert "Tarot" in checkout.call_args.kwargs["product_name"]
-        payment_message = send_text.call_args.args[1]
-        assert "Tarot-Legung (4.99 €)" in payment_message
-        assert "Lal-Kitab" not in payment_message
+        # der Zahlungslink steckt in einem Knopf, nicht im Text
+        _, payment_message, choices = send_buttons.call_args.args
+        assert "Tarot: 4,99 €" in payment_message and "Soll ich den Job wechseln?" in payment_message
+        assert "https://" not in payment_message
+        assert choices[0] == ("💳 Bezahlen: 4,99 €", "https://pay.example/1")
 
         # ein zweiter Druck auf "ziehen" ändert die bezahlte Legung nicht
         _say("tarot:draw", "button")

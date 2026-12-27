@@ -51,6 +51,7 @@ def _product_names() -> dict:
         stripe_service.DEFAULT_PRODUCT_NAME: "Horoskop (Bot)",
         "Goroskop Astrology": "Horoskop (Bot)",
         "Persönliche Tarot-Legung (PDF)": "Tarot",
+        "Persönliche Numerologie (PDF)": "Numerologie",
     }
     for lang in i18n.LANGUAGES:
         for key, label in labels.items():

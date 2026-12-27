@@ -249,9 +249,10 @@ def generate_sales_reply(birth_data: dict, history: list, user_message: str) -> 
     Prompt-Drift/versehentliches Durchsickern eines Markers in die Antwort.
     """
     messages = list(history) + [{"role": "user", "content": user_message}]
-    prompt, intake_tool = _sales_system_prompt(), START_INTAKE_TOOL
+    prompt, methods = _sales_system_prompt(), []
     if tarot.is_available((birth_data or {}).get("phone") or ""):
-        prompt, intake_tool = f"{prompt}\n\n{_tarot_offer()}", _intake_tool_with_tarot()
+        prompt, methods = f"{prompt}\n\n{_tarot_offer()}", [tarot.METHOD]
+    prompt, intake_tool = f"{prompt}\n\n{_numerology_offer()}", _bot_intake_tool([*methods, "numerology"])
     system = _with_extra_instructions(f"{prompt}\n\n{_language_directive(birth_data)}")
 
     response = client.messages.create(
@@ -1563,14 +1564,25 @@ def _tarot_offer() -> str:
     )
 
 
-def _intake_tool_with_tarot() -> dict:
+def _numerology_offer() -> str:
+    price = Config.NUMEROLOGY_PRICE_EUR or Config.REPORT_PRICE_EUR
+    return (
+        f"Außerdem gibt es eine NUMEROLOGIE ({price} €, Methode 'numerology') nach Cheiro's Book of "
+        "Numbers: nötig sind nur der Name in lateinischen Buchstaben und das Geburtsdatum (beides fragt "
+        "der Bot danach ab). Kostenlos gibt es eine kurze Kostprobe, den vollen Bericht als PDF nach der "
+        "Zahlung. Alle Angebote und die früheren Bestellungen findet der Kunde auch über den Knopf 'Menü'."
+    )
+
+
+def _bot_intake_tool(methods: list[str]) -> dict:
+    """Das Tool des Bots: neben den beiden Horoskopen auch Tarot und Numerologie."""
     schema = START_INTAKE_TOOL["input_schema"]
-    method = {**schema["properties"]["method"], "enum": [*ASTRO_METHODS, tarot.METHOD]}
+    method = {**schema["properties"]["method"], "enum": [*ASTRO_METHODS, *methods]}
     return {
         **START_INTAKE_TOOL,
         "description": START_INTAKE_TOOL["description"] + (
-            " Für method 'tarot' sind keine Geburtsdaten nötig: rufe das Tool auf, sobald der "
-            "Nutzer eine Tarot-Legung möchte."
+            " Für 'tarot' und 'numerology' sind keine Zeit- und Ortsangaben nötig: rufe das Tool auf, "
+            "sobald der Nutzer eines davon möchte."
         ),
         "input_schema": {**schema, "properties": {**schema["properties"], "method": method}},
     }

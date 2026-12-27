@@ -1,6 +1,10 @@
 """
 Диалоговая state machine: new/sales_chat -> awaiting_date -> awaiting_time ->
 awaiting_place -> awaiting_style -> awaiting_payment -> paid -> report_sent.
+Таро: awaiting_question -> awaiting_draw; нумерология: awaiting_name ->
+awaiting_num_date; повторные данные: confirm_data. Меню с кнопками, выбор языка
+и «Мои заказы» — app/services/bot_menu.py (только показ), действия — здесь
+(_handle_action).
 
 new/sales_chat: freies Verkaufsgespräch (siehe _handle_sales_chat) — Claude
 beantwortet Fragen, erklärt ehrlich Berechnung vs. Interpretation, und
@@ -33,8 +37,9 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from app.config import Config
-from app.models import conversation_state
+from app.models import conversation_state, orders
 from app.services import (
+    bot_menu,
     claude_service,
     dasha,
     evolution_api,
@@ -44,7 +49,9 @@ from app.services import (
     message_parser,
     messaging,
     natal_chart,
+    numerology_book,
     report_generator,
+    gift,
     stripe_service,
     tarot,
     telegram_api,
@@ -144,34 +151,32 @@ def _handle_message_locked(phone: str, message: dict) -> None:
         _mark_processed(phone, message_id, timestamp)
         return  # ошибка транскрипции уже сообщена пользователю в _extract_text
 
-    if text.strip().lower() in RESET_WORDS and state["state"] != "new":
-        conversation_state.update(
-            phone,
-            state="new",
-            birth_date=None,
-            birth_time=None,
-            birth_place=None,
-            birth_lat=None,
-            birth_lon=None,
-            birth_tz=None,
-            style=None,
-            astro_method=None,
-            paid=0,
-            stripe_session_id=None,
-            sales_chat_history=None,
-            last_interpretation=None,
-            post_report_chat_history=None,
-            tarot_question=None,
-            tarot_deck=None,
-            tarot_spread=None,
-        )
-        state = conversation_state.get_or_create(phone)
-
     is_button = message["type"] == "button"
-    if not is_button:
-        _capture_language_signal(phone, state, text)
-    _show_ai_notice_once(phone, state)
+    if state.get("menu_options"):
+        # WhatsApp: eine Zahl zu den zuletzt angebotenen Zeilen gilt als Knopfdruck
+        chosen = None if is_button else _numbered_choice(text, state["menu_options"])
+        conversation_state.update(phone, menu_options=None)
+        if chosen:
+            text, is_button = chosen, True
 
+    action = text if is_button else bot_menu.command(text)
+    if _needs_language(state, action):
+        bot_menu.ask_language(phone)
+    elif action and _handle_action(phone, state, action):
+        pass
+    elif not is_button and text.strip().lower() in RESET_WORDS and state["state"] != "new":
+        _reset(phone, state)
+    else:
+        if not is_button and not state.get("language"):
+            _capture_language_signal(phone, state, text)
+        _show_ai_notice_once(phone, state)
+        _dispatch(phone, text, state, is_button)
+
+    _mark_processed(phone, message_id, timestamp)
+
+
+def _dispatch(phone: str, text: str, state: dict, is_button: bool) -> None:
+    """Freier Text (und die Tarot-Knöpfe) je nach Schritt im Gespräch."""
     current = state["state"]
 
     if is_button and current not in ("awaiting_draw", "awaiting_payment"):
@@ -182,6 +187,12 @@ def _handle_message_locked(phone: str, message: dict) -> None:
         _handle_tarot_draw(phone, text, state)
     elif current in ("new", "sales_chat"):
         _handle_sales_chat(phone, text, state)
+    elif current == "confirm_data":
+        _ask_confirm(phone, state)
+    elif current == "awaiting_name":
+        _handle_name(phone, text, state)
+    elif current == "awaiting_num_date":
+        _handle_numerology_date(phone, text, state)
     elif current == "awaiting_date":
         _handle_date(phone, text)
     elif current == "awaiting_time":
@@ -209,14 +220,298 @@ def _handle_message_locked(phone: str, message: dict) -> None:
         logger.warning("Unbekannter Zustand '%s' für %s", current, phone)
         _handle_sales_chat(phone, text, state)
 
-    _mark_processed(phone, message_id, timestamp)
+
+# --- Menü ---------------------------------------------------------------------
+
+def _numbered_choice(text: str, options: str) -> str | None:
+    digits = (text or "").strip().replace("\ufe0f", "").replace("\u20e3", "").rstrip(".)")
+    choices = json.loads(options)
+    return choices[int(digits) - 1] if digits.isdecimal() and 0 < int(digits) <= len(choices) else None
+
+
+def _needs_language(state: dict, action: str | None) -> bool:
+    """Beim ersten Kontakt und beim Öffnen des Menüs zuerst die Sprache wählen."""
+    if state.get("language"):
+        return False
+    if action in ("start", "menu", "language"):
+        return True
+    return state["state"] in ("new", "sales_chat") and not (action or "").startswith("lang:")
+
+
+def _handle_action(phone: str, state: dict, action: str) -> bool:
+    """Menü und Knöpfe. False: nichts davon — weiter wie freier Text."""
+    name, _, rest = action.partition(":")
+    if action in ("start", "menu"):
+        bot_menu.show_menu(phone, state)
+    elif action == "orders":
+        bot_menu.show_orders(phone, state)
+    elif action == "language":
+        bot_menu.ask_language(phone)
+    elif name == "lang":
+        _set_language(phone, rest)
+    elif name == "svc" and rest in bot_menu.services(phone):
+        bot_menu.show_service(phone, state, rest)
+    elif name == "go" and rest in bot_menu.services(phone):
+        _start_service(phone, state, rest)
+    elif name == "ord":
+        _handle_order(phone, state, rest)
+    elif name == "data" and rest in ("keep", "new") and state["state"] == "confirm_data":
+        _confirm_data(phone, state, rest)
+    elif name == "style" and rest in _STYLE_ORDER and state["state"] == "awaiting_style":
+        _choose_style(phone, rest)
+    elif action == "time:unknown" and state["state"] == "awaiting_time":
+        _handle_time(phone, "weiß nicht")
+    else:
+        return False
+    return True
+
+
+def _set_language(phone: str, code: str) -> None:
+    if code not in report_generator.BOOK_LANGUAGES:
+        return
+    conversation_state.update(phone, language=report_generator.BOOK_LANGUAGES[code], language_hint=None)
+    state = conversation_state.get_or_create(phone)
+    _show_ai_notice_once(phone, state)
+    bot_menu.welcome(phone, state)
+
+
+def _confirm_payment(phone: str) -> None:
+    conversation_state.update(phone, paid=1, state="paid")
+    messaging.send_text(
+        phone,
+        "Danke für deine Zahlung! Dein Bericht wird jetzt erstellt und kommt in wenigen Minuten hier an.",
+    )
+    report_generator.generate_and_send_report(phone)
+
+
+def _leave_payment(phone: str, state: dict) -> bool:
+    """
+    Vor einem neuen Auftrag: eine offene Bezahlseite schließen. Nur der Poller
+    sähe sonst eine Zahlung nicht mehr, weil er allein die zuletzt gespeicherte
+    Seite abfragt. False: jetzt nicht wechseln.
+    """
+    if state.get("state") == "paid":
+        bot_menu.say(phone, state, "busy")
+        report_generator.generate_and_send_report(phone)    # falls der letzte Versuch scheiterte
+        return False
+    session_id = state.get("stripe_session_id")
+    if state.get("state") != "awaiting_payment" or not session_id:
+        return True
+    try:
+        if stripe_service.get_payment_status(session_id) == "paid":
+            _confirm_payment(phone)
+            return False
+    except Exception:
+        logger.exception("Stripe-Statusabfrage fehlgeschlagen für %s", phone)
+        bot_menu.say(phone, state, "try_later")
+        return False
+    try:
+        stripe_service.expire_session(session_id)
+    except Exception:
+        # schon abgelaufen — oder gerade eben bezahlt
+        logger.warning("Bezahlseite für %s ließ sich nicht schließen", phone, exc_info=True)
+        try:
+            if stripe_service.get_payment_status(session_id) == "paid":
+                _confirm_payment(phone)
+                return False
+        except Exception:
+            logger.exception("Stripe-Statusabfrage fehlgeschlagen für %s", phone)
+            bot_menu.say(phone, state, "try_later")
+            return False
+    conversation_state.update(phone, stripe_session_id=None, state="sales_chat")
+    bot_menu.say(phone, state, "cancelled")
+    return True
+
+
+def _reset(phone: str, state: dict) -> None:
+    if not _leave_payment(phone, state):
+        return
+    conversation_state.update(
+        phone, state="new", birth_date=None, birth_time=None, birth_place=None, birth_lat=None,
+        birth_lon=None, birth_tz=None, style=None, astro_method=None, paid=0, stripe_session_id=None,
+        sales_chat_history=None, last_interpretation=None, post_report_chat_history=None,
+        tarot_question=None, tarot_deck=None, tarot_spread=None, full_name=None, current_order=None,
+    )
+    state = conversation_state.get_or_create(phone)
+    if state.get("language"):
+        bot_menu.show_menu(phone, state)
+    else:
+        bot_menu.ask_language(phone)
+
+
+def _start_service(phone: str, state: dict, service: str) -> None:
+    """Neuer Auftrag — aus dem Menü oder aus dem Gespräch."""
+    if not _leave_payment(phone, state):
+        return
+    conversation_state.update(
+        phone, astro_method=service, paid=0, stripe_session_id=None, style=None, sales_chat_history=None,
+        tarot_question=None, tarot_deck=None, tarot_spread=None,
+    )
+    state = conversation_state.get_or_create(phone)
+    if service == tarot.METHOD:
+        conversation_state.update(phone, state="awaiting_question")
+        _ask_tarot_question(phone)
+    elif service == "numerology":
+        if state.get("full_name") and state.get("birth_date"):
+            _ask_confirm(phone, state)
+        else:
+            _ask_name(phone, state)
+    elif all(state.get(key) for key in ("birth_date", "birth_time", "birth_place", "birth_tz")):
+        _ask_confirm(phone, state)
+    else:
+        _ask_birth_date(phone)
+
+
+def _ask_birth_date(phone: str) -> None:
+    conversation_state.update(phone, state="awaiting_date")
+    messaging.send_text(
+        phone,
+        "Bitte sende mir dein Geburtsdatum, z. B. 15.05.1990. 🎙 Du kannst "
+        "mir übrigens auch eine Sprachnachricht schicken.",
+    )
+
+
+def _birth_values(state: dict) -> dict:
+    birth_time = state.get("birth_time")
+    return {
+        "date": date.fromisoformat(state["birth_date"]).strftime("%d.%m.%Y"),
+        "time": bot_menu.t(state, "time_unknown") if birth_time == "unbekannt" else birth_time,
+        "place": report_generator._short_place(state.get("birth_place")),
+        "name": state.get("full_name"),
+    }
+
+
+def _ask_confirm(phone: str, state: dict) -> None:
+    """Angaben vom letzten Mal wiederverwenden oder neu eingeben."""
+    conversation_state.update(phone, state="confirm_data")
+    key = "confirm_num" if state.get("astro_method") == "numerology" else "confirm_birth"
+    bot_menu.buttons(phone, state, bot_menu.t(state, key, **_birth_values(state)), [
+        (bot_menu.t(state, "btn_keep"), "data:keep"), (bot_menu.t(state, "btn_new"), "data:new"),
+    ])
+
+
+def _confirm_data(phone: str, state: dict, choice: str) -> None:
+    numerology = state.get("astro_method") == "numerology"
+    if choice == "new":
+        if numerology:
+            _ask_name(phone, state)
+        else:
+            conversation_state.update(phone, birth_date=None, birth_time=None, birth_place=None,
+                                      birth_lat=None, birth_lon=None, birth_tz=None)
+            _ask_birth_date(phone)
+    elif numerology:
+        _offer_numerology(phone)
+    else:
+        conversation_state.update(phone, state="awaiting_style")
+        _ask_style(phone)
+
+
+# --- Meine Bestellungen -------------------------------------------------------
+
+_GIFT_KINDS = {"lal_kitab": "lalkitab"}
+
+
+def _handle_order(phone: str, state: dict, rest: str) -> None:
+    number, _, what = rest.partition(":")
+    order = orders.get(phone, int(number)) if number.isdecimal() else None
+    if not order:
+        bot_menu.show_orders(phone, state)
+        return
+    if not what:
+        bot_menu.show_order(phone, state, order)
+    elif what == "pdf":
+        name = f"{order['service']}-{bot_menu.day(order['created_at'])}.pdf"
+        messaging.send_document(phone, orders.pdf_path(order["id"]), name,
+                                caption=bot_menu.t(state, "report_caption"),
+                                localize=bot_menu.code_of(state) is None)
+    elif what == "gift" and Config.WEB_BASE_URL:
+        lang = bot_menu.code_of(state) or "de"
+        token = gift.register(orders.pdf_path(order["id"]), lang,
+                              _GIFT_KINDS.get(order["service"], order["service"]))
+        bot_menu.say(phone, state, "gift_link", link=f"{Config.WEB_BASE_URL}/{lang}/gift/{token}")
+    elif what == "ask":
+        _ask_about_order(phone, state, order)
+    elif what == "del":
+        bot_menu.confirm_delete(phone, state, order)
+    elif what == "delyes":
+        orders.delete(phone, order["id"])
+        if state.get("current_order") == order["id"]:
+            conversation_state.update(phone, current_order=None, last_interpretation=None,
+                                      post_report_chat_history=None)
+            if state["state"] == "report_sent":
+                conversation_state.update(phone, state="sales_chat")
+        bot_menu.say(phone, state, "deleted")
+        bot_menu.show_orders(phone, conversation_state.get_or_create(phone))
+
+
+def _ask_about_order(phone: str, state: dict, order: dict) -> None:
+    """Rückfragen gelten ab jetzt diesem Bericht."""
+    if not bot_menu.questions_left(order)[0]:
+        bot_menu.buttons(phone, state, bot_menu.t(state, "chat_closed"), [(bot_menu.t(state, "btn_menu"), "menu")])
+        return
+    if not _leave_payment(phone, state):
+        return
+    # die Angaben von damals, damit «heute» zum richtigen Horoskop gerechnet wird
+    saved = json.loads(order["data"] or "{}")
+    data = {key: value for key, value in saved.items() if value is not None}
+    data["report_calendar_end_date"] = saved.get("report_calendar_end_date")
+    conversation_state.update(
+        phone, state="report_sent", current_order=order["id"], astro_method=order["service"],
+        last_interpretation=order["context"], post_report_chat_history=order["history"], **data,
+    )
+    bot_menu.say(phone, state, "ask_now", **bot_menu.order_values(state, order))
+
+
+# --- Numerologie --------------------------------------------------------------
+
+def _ask_name(phone: str, state: dict) -> None:
+    conversation_state.update(phone, state="awaiting_name", full_name=None)
+    bot_menu.buttons(phone, state, bot_menu.t(state, "ask_name"), [(bot_menu.t(state, "btn_menu"), "menu")])
+
+
+def _handle_name(phone: str, text: str, state: dict) -> None:
+    name = " ".join(text.split())
+    try:
+        numerology_book.split_name(name)
+    except ValueError:
+        bot_menu.say(phone, state, "error_name")
+        return
+    conversation_state.update(phone, full_name=name, state="awaiting_num_date")
+    bot_menu.say(phone, state, "ask_birth_date")
+
+
+def _handle_numerology_date(phone: str, text: str, state: dict) -> None:
+    from app.web import horoscope
+
+    parsed = message_parser.parse_birth_date(text)
+    if parsed is None or not horoscope.EARLIEST_BIRTH <= parsed <= date.today():
+        bot_menu.say(phone, state, "error_birth_date")
+        return
+    if parsed.isoformat() != state.get("birth_date"):
+        # vielleicht eine andere Person: Zeit und Ort gehören nicht mehr dazu
+        conversation_state.update(phone, birth_date=parsed.isoformat(), birth_time=None, birth_place=None,
+                                  birth_lat=None, birth_lon=None, birth_tz=None)
+    _offer_numerology(phone)
+
+
+def _offer_numerology(phone: str) -> None:
+    conversation_state.update(phone, state="awaiting_payment")
+    state = conversation_state.get_or_create(phone)
+    try:
+        messaging.send_text(phone, report_generator.numerology_teaser(state), localize=False)
+    except Exception:
+        logger.exception("Numerologie-Kostprobe fehlgeschlagen für %s", phone)  # Zahlungslink kommt trotzdem
+    _send_payment_link(phone, state, with_summary=True)
 
 
 def _show_ai_notice_once(phone: str, state: dict) -> None:
     if state.get("ai_notice_at"):
         return
     try:
-        messaging.send_text(phone, AI_NOTICE)
+        if bot_menu.code_of(state):
+            bot_menu.say(phone, state, "ai_notice")
+        else:
+            messaging.send_text(phone, AI_NOTICE)
     except Exception:
         # Nicht als gezeigt markieren — der nächste Kontakt versucht es erneut.
         logger.exception("KI-Hinweis an %s konnte nicht gesendet werden", phone)
@@ -317,22 +612,10 @@ def _handle_sales_chat(phone: str, text: str, state: dict) -> None:
     ]
     history = history[-(MAX_SALES_HISTORY_TURNS * 2):]
 
-    if ready and method == tarot.METHOD:
-        conversation_state.update(
-            phone, state="awaiting_question", sales_chat_history=None, astro_method=method
-        )
+    if ready:
+        conversation_state.update(phone, sales_chat_history=None)
         messaging.send_text(phone, reply_text, localize=False)
-        _ask_tarot_question(phone)
-    elif ready:
-        conversation_state.update(
-            phone, state="awaiting_date", sales_chat_history=None, astro_method=method
-        )
-        messaging.send_text(phone, reply_text, localize=False)
-        messaging.send_text(
-            phone,
-            "Bitte sende mir dein Geburtsdatum, z. B. 15.05.1990. 🎙 Du kannst "
-            "mir übrigens auch eine Sprachnachricht schicken.",
-        )
+        _start_service(phone, state, method)
     else:
         conversation_state.update(
             phone, state="sales_chat", sales_chat_history=json.dumps(history)
@@ -346,6 +629,10 @@ def _handle_post_report_chat(phone: str, text: str, state: dict) -> None:
     & Coach, der nach Berichtsversand Rückfragen beantwortet und beim
     Anwenden der Ergebnisse hilft. Aktiv im Zustand "report_sent".
     """
+    order = orders.get(phone, state["current_order"]) if state.get("current_order") else None
+    if order and not bot_menu.questions_left(order)[0]:
+        bot_menu.buttons(phone, state, bot_menu.t(state, "chat_closed"), [(bot_menu.t(state, "btn_menu"), "menu")])
+        return
     history = json.loads(state.get("post_report_chat_history") or "[]")
     report_context = state.get("last_interpretation") or (
         "(Kein gespeicherter Berichtstext vorhanden — antworte allgemein und "
@@ -363,20 +650,25 @@ def _handle_post_report_chat(phone: str, text: str, state: dict) -> None:
     today_dasha = None
     if state.get("astro_method") == "jyotish":
         today_dasha = report_generator.compute_jyotish_today_snapshot(state, target_date=now.date())
-    elif state.get("astro_method") != tarot.METHOD:
+    elif state.get("astro_method") not in (tarot.METHOD, "numerology"):
         today_snapshot = report_generator.compute_today_snapshot(state, target_date=now.date())
 
     try:
-        reply_text, renew = claude_service.generate_post_report_reply(
-            state,
-            report_context,
-            history,
-            text,
-            calendar_end_date=state.get("report_calendar_end_date"),
-            now_str=now.strftime("%d.%m.%Y %H:%M Uhr (Europe/Berlin)"),
-            today_snapshot=today_snapshot,
-            today_dasha=today_dasha,
-        )
+        if state.get("astro_method") == "numerology":
+            # dieselben Regeln wie die Rückfragen auf der Website; keine Verlängerung
+            reply_text, renew = claude_service.generate_consultation(
+                state, report_context, history, text, today=now.strftime("%d.%m.%Y")), False
+        else:
+            reply_text, renew = claude_service.generate_post_report_reply(
+                state,
+                report_context,
+                history,
+                text,
+                calendar_end_date=state.get("report_calendar_end_date"),
+                now_str=now.strftime("%d.%m.%Y %H:%M Uhr (Europe/Berlin)"),
+                today_snapshot=today_snapshot,
+                today_dasha=today_dasha,
+            )
     except Exception:
         logger.exception("Nachbetreuungs-Antwort fehlgeschlagen für %s", phone)
         messaging.send_text(
@@ -396,6 +688,8 @@ def _handle_post_report_chat(phone: str, text: str, state: dict) -> None:
         {"role": "assistant", "content": reply_text},
     ]
     history = history[-(MAX_POST_REPORT_HISTORY_TURNS * 2):]
+    if order:
+        orders.count_question(order["id"], json.dumps(history))
 
     if renew:
         messaging.send_text(phone, reply_text, localize=False)
@@ -447,11 +741,12 @@ def _handle_date(phone: str, text: str) -> None:
         return
 
     conversation_state.update(phone, birth_date=parsed.isoformat(), state="awaiting_time")
-    messaging.send_text(
-        phone,
+    bot_menu.buttons(
+        phone, conversation_state.get_or_create(phone),
         f"Danke! Geburtsdatum notiert: {parsed.strftime('%d.%m.%Y')}.\n\n"
         "Jetzt brauche ich deine Geburtszeit, z. B. 14:30. Falls du sie nicht "
         "genau weißt, schreib einfach 'weiß nicht'.",
+        [("🤷 Weiß nicht", "time:unknown")], localize=True,
     )
 
 
@@ -506,7 +801,15 @@ def _handle_place(phone: str, text: str) -> None:
         birth_tz=geo["tz_name"],
         state="awaiting_style",
     )
-    messaging.send_text(phone, _style_menu_text())
+    _ask_style(phone)
+
+
+def _ask_style(phone: str) -> None:
+    bot_menu.buttons(
+        phone, conversation_state.get_or_create(phone),
+        "Für wen ist diese Auswertung gedacht? Wähle einen Stil:",
+        [(claude_service.STYLE_PRESETS[key]["label"], f"style:{key}") for key in _STYLE_ORDER], localize=True,
+    )
 
 
 def _style_menu_text() -> str:
@@ -527,7 +830,10 @@ def _handle_style(phone: str, text: str, state: dict) -> None:
         )
         return
 
-    style_key = _STYLE_ORDER[int(digit) - 1]
+    _choose_style(phone, _STYLE_ORDER[int(digit) - 1])
+
+
+def _choose_style(phone: str, style_key: str) -> None:
     conversation_state.update(phone, style=style_key, state="awaiting_payment")
     state = conversation_state.get_or_create(phone)
 
@@ -599,12 +905,11 @@ def _send_jyotish_teaser(phone: str, state: dict) -> None:
     messaging.send_text(phone, teaser_text, localize=False)
 
 
-def _offer(state: dict) -> tuple[str, str, str]:
-    """(Name im Chat, Preis in EUR, Produktname in Stripe) für die gewählte Leistung."""
-    if state.get("astro_method") == tarot.METHOD:
-        return "Tarot-Legung", Config.TAROT_PRICE_EUR, "Persönliche Tarot-Legung (PDF)"
-    label = "Jyotish-Auswertung" if state.get("astro_method") == "jyotish" else "Lal-Kitab-Auswertung"
-    return label, Config.REPORT_PRICE_EUR, stripe_service.DEFAULT_PRODUCT_NAME
+def _offer(state: dict) -> tuple[str, str]:
+    """(Preis in EUR, Produktname in Stripe) für die gewählte Leistung."""
+    method = state.get("astro_method")
+    products = {tarot.METHOD: "Persönliche Tarot-Legung (PDF)", "numerology": "Persönliche Numerologie (PDF)"}
+    return bot_menu.price_of(method), products.get(method, stripe_service.DEFAULT_PRODUCT_NAME)
 
 
 # --- Tarot ------------------------------------------------------------------
@@ -625,11 +930,11 @@ def _handle_tarot_question(phone: str, text: str) -> None:
     conversation_state.update(
         phone, tarot_question=question, tarot_deck=json.dumps(tarot.shuffle_deck()), state="awaiting_draw",
     )
-    messaging.send_buttons(
-        phone,
+    bot_menu.buttons(
+        phone, conversation_state.get_or_create(phone),
         "Denk an deine Frage und misch die Karten, so oft du möchtest. "
         "Wenn es sich richtig anfühlt, zieh sie.",
-        TAROT_BUTTONS,
+        TAROT_BUTTONS, localize=True,
     )
 
 
@@ -639,9 +944,9 @@ def _handle_tarot_draw(phone: str, text: str, state: dict) -> None:
         _draw_cards(phone, state)
     elif text == "tarot:shuffle" or (len(words) <= 4 and words & _SHUFFLE_WORDS):
         conversation_state.update(phone, tarot_deck=json.dumps(tarot.shuffle_deck()))
-        messaging.send_buttons(phone, "Die Karten sind neu gemischt. 🔀", TAROT_BUTTONS)
+        bot_menu.buttons(phone, state, "Die Karten sind neu gemischt. 🔀", TAROT_BUTTONS, localize=True)
     else:
-        messaging.send_buttons(phone, "Die Karten warten: mischen oder ziehen?", TAROT_BUTTONS)
+        bot_menu.buttons(phone, state, "Die Karten warten: mischen oder ziehen?", TAROT_BUTTONS, localize=True)
 
 
 def _draw_cards(phone: str, state: dict) -> None:
@@ -699,7 +1004,7 @@ def _send_payment_link(phone: str, state: dict, with_summary: bool) -> None:
     success_url, cancel_url = _payment_redirect_urls(phone)
 
     try:
-        _, price, product = _offer(state)
+        price, product = _offer(state)
         session = stripe_service.create_checkout_session(
             phone, success_url, cancel_url, price_eur=price, product_name=product
         )
@@ -742,22 +1047,16 @@ def _remind_payment(phone: str, state: dict) -> None:
 
 
 def _send_payment_message(phone: str, state: dict, checkout_url: str, with_summary: bool) -> None:
-    label, price, _ = _offer(state)
+    """Der Link steht in einem Knopf, nicht im Text: nichts kann ihn verändern."""
+    service = state.get("astro_method") or "lal_kitab"
+    price = bot_menu.money(state, _offer(state)[0])
     summary = ""
-    if with_summary and state.get("astro_method") == tarot.METHOD:
-        summary = f"Alles bereit! Die Karten liegen.\n❓ {state.get('tarot_question')}\n\n"
+    if with_summary and service == tarot.METHOD:
+        summary = bot_menu.t(state, "pay_tarot", question=state.get("tarot_question"))
     elif with_summary:
-        birth_date_display = date.fromisoformat(state["birth_date"]).strftime("%d.%m.%Y")
-        summary = (
-            "Alles bereit! Deine Angaben:\n"
-            f"📅 {birth_date_display}\n"
-            f"🕐 {state['birth_time']}\n"
-            f"📍 {state['birth_place']}\n\n"
-        )
-
-    messaging.send_text(
-        phone,
-        f"{summary}Um deine persönliche {label} ({price} €) "
-        f"zu erhalten, schließe bitte die Zahlung ab:\n{checkout_url}\n\n"
-        "Sobald die Zahlung bestätigt ist, sende ich dir automatisch deinen Bericht.",
-    )
+        key = "pay_num" if service == "numerology" else "pay_birth"
+        summary = bot_menu.t(state, key, **_birth_values(state))
+    text = bot_menu.t(state, "pay_text", summary=summary, service=bot_menu.t(state, f"svc_{service}"), price=price)
+    bot_menu.buttons(phone, state, text.strip(), [
+        (bot_menu.t(state, "btn_pay", price=price), checkout_url), (bot_menu.t(state, "btn_menu"), "menu"),
+    ])

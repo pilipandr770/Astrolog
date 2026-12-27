@@ -85,14 +85,14 @@ def register(path: str, lang: str, kind: str) -> str:
     return token
 
 
-def offer(phone: str, path: str, text: str, kind: str) -> None:
+def offer(phone: str, path: str, text: str, kind: str, lang: str | None = None) -> None:
     """Nach der Zustellung im Bot. Ein Fehler hier darf die Zustellung nie kippen."""
     if not Config.WEB_BASE_URL:
         return
     try:
         from app.services import messaging, pdf_generator
 
-        lang = pdf_generator.language_of(text)
+        lang = lang or pdf_generator.language_of(text)
         token = register(path, lang, kind)
         link = f"{Config.WEB_BASE_URL}/{lang}/gift/{token}"
         messaging.send_text(phone, i18n.t(lang, "gift_bot_message").format(link=link))

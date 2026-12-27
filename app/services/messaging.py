@@ -29,7 +29,7 @@ def _localized(phone: str, text: str, localize: bool) -> str:
         return text
     try:
         conn = get_connection()
-        row = conn.execute("SELECT language_hint, language_sample FROM conversations WHERE phone = ?",
+        row = conn.execute("SELECT language, language_hint, language_sample FROM conversations WHERE phone = ?",
                            (phone,)).fetchone()
         conn.close()
     except Exception:
@@ -44,21 +44,35 @@ def send_text(phone: str, text: str, localize: bool = True) -> list[dict]:
     return evolution_api.send_text(phone, text)
 
 
-def send_buttons(phone: str, text: str, buttons: list[tuple[str, str]]) -> None:
+def send_buttons(phone: str, text: str, buttons: list[tuple[str, str]], localize: bool = True) -> None:
     """
-    buttons: (Beschriftung, Kennung). Telegram zeigt echte Knöpfe. WhatsApp
-    hat über Evolution keine zuverlässigen Knöpfe — dort nummerierte Zeilen,
-    der Kunde antwortet mit der Zahl.
+    buttons: (Beschriftung, Kennung oder https-Link). Telegram zeigt echte
+    Knöpfe. WhatsApp hat über Evolution keine zuverlässigen Knöpfe — dort
+    nummerierte Zeilen, der Kunde antwortet mit der Zahl; Links stehen aus.
     """
-    text = _localized(phone, text, True)
-    labels = [_localized(phone, label, True) for label, _ in buttons]
+    text = _localized(phone, text, localize)
+    labels = [_localized(phone, label, localize) for label, _ in buttons]
     if is_telegram(phone):
         telegram_api.send_buttons(
             _telegram_chat_id(phone), text, [(label, data) for label, (_, data) in zip(labels, buttons)]
         )
         return
-    lines = "\n".join(f"{n}️⃣ {label}" for n, label in enumerate(labels, start=1))
-    evolution_api.send_text(phone, f"{text}\n\n{lines}")
+    lines, number = [], 0
+    for label, (_, data) in zip(labels, buttons):
+        if data.startswith("https://"):
+            lines.append(f"{label}: {data}")
+        else:
+            number += 1
+            lines.append(f"{number}️⃣ {label}")
+    evolution_api.send_text(phone, "\n".join([text, "", *lines]))
+
+
+def send_keyboard(phone: str, text: str, labels: list[str]) -> None:
+    """Text mit fester Tastatur (Telegram); WhatsApp bekommt nur den Text."""
+    if is_telegram(phone):
+        telegram_api.send_keyboard(_telegram_chat_id(phone), text, labels)
+    else:
+        evolution_api.send_text(phone, text)
 
 
 def send_image(phone: str, file_path: str, caption: str = "") -> dict:
@@ -68,8 +82,8 @@ def send_image(phone: str, file_path: str, caption: str = "") -> dict:
     return evolution_api.send_image(phone, file_path, caption)
 
 
-def send_document(phone: str, file_path: str, filename: str, caption: str = "") -> dict:
-    caption = _localized(phone, caption, True)
+def send_document(phone: str, file_path: str, filename: str, caption: str = "", localize: bool = True) -> dict:
+    caption = _localized(phone, caption, localize)
     if is_telegram(phone):
         return telegram_api.send_document(_telegram_chat_id(phone), file_path, filename, caption)
     return evolution_api.send_document(phone, file_path, filename, caption)

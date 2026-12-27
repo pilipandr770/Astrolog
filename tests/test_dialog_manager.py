@@ -257,11 +257,13 @@ def test_handle_sales_chat_transitions_to_awaiting_date_when_ready():
          patch.object(dialog_manager, "conversation_state") as mock_state, \
          patch.object(dialog_manager.claude_service, "generate_sales_reply") as mock_reply:
         mock_reply.return_value = ("Super, dann leg los!", True, "jyotish")
+        mock_state.get_or_create.return_value = {}
         _handle_sales_chat("491234567", "Ja, lass uns anfangen", {})
 
-    mock_state.update.assert_called_once_with(
-        "491234567", state="awaiting_date", sales_chat_history=None, astro_method="jyotish"
-    )
+    updates = {key: value for call in mock_state.update.call_args_list for key, value in call.kwargs.items()}
+    assert updates["state"] == "awaiting_date"
+    assert updates["astro_method"] == "jyotish"
+    assert updates["sales_chat_history"] is None
     assert mock_msg.send_text.call_count == 2
     assert mock_msg.send_text.call_args_list[0][0][1] == "Super, dann leg los!"
     assert "Geburtsdatum" in mock_msg.send_text.call_args_list[1][0][1]
@@ -479,7 +481,8 @@ def test_handle_message_skips_already_processed_message_id():
 
 
 def test_handle_message_marks_checkpoint_after_successful_processing():
-    state = {"state": "sales_chat", "last_processed_message_id": "OLD"}
+    state = {"state": "sales_chat", "last_processed_message_id": "OLD", "language": "Deutsch",
+             "ai_notice_at": "x"}
     message = {"phone": "491234567", "type": "text", "content": "Hallo", "message_id": "NEW", "timestamp": 200}
 
     with patch.object(dialog_manager, "conversation_state") as mock_state, \
@@ -519,7 +522,8 @@ def test_handle_message_without_message_id_does_not_touch_checkpoint():
     # Abwaertskompatibel: Nachrichten ohne message_id/timestamp (z.B. in
     # aelteren Tests oder falls Evolution das Feld mal weglaesst) duerfen
     # keinen Fehler auslösen und der Checkpoint bleibt unangetastet.
-    state = {"state": "sales_chat", "last_processed_message_id": None}
+    state = {"state": "sales_chat", "last_processed_message_id": None, "language": "Deutsch",
+             "ai_notice_at": "x"}
     message = {"phone": "491234567", "type": "text", "content": "Hallo"}
 
     with patch.object(dialog_manager, "conversation_state") as mock_state, \

@@ -10,6 +10,13 @@ import pytest
 from app.services import report_generator
 
 
+@pytest.fixture(autouse=True)
+def no_order_archive():
+    """«Meine Bestellungen» hat eigene Tests (test_bot_menu.py)."""
+    with patch.object(report_generator, "_remember") as remember:
+        yield remember
+
+
 def _paid_state(phone="491234567"):
     return {
         "phone": phone,
@@ -324,7 +331,7 @@ def test_jyotish_report_for_the_bot_comes_from_the_books(tmp_path):
         assert part in text
     expected_end = (date.today() + timedelta(days=report_generator.CALENDAR_DAYS - 1)).isoformat()
     assert mock_update.call_args.kwargs["report_calendar_end_date"] == expected_end
-    mock_gift.assert_called_once_with("491234567", path, text, "jyotish")
+    mock_gift.assert_called_once_with("491234567", path, text, "jyotish", lang=None)
 
 
 def test_compute_jyotish_today_snapshot_returns_none_beyond_horizon():
