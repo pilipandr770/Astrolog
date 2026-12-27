@@ -304,10 +304,18 @@ def _chat(reading: dict) -> dict | None:
     }
 
 
+def _free_account() -> dict | None:
+    """Angemeldetes Konto aus FREE_CONTACTS. Nur die Anmeldung zählt, nie eine eingetippte Adresse."""
+    user = store.get_user(session["user"]) if session.get("user") else None
+    return user if user and user["email"].lower() in Config.FREE_CONTACTS else None
+
+
 def _member(reading: dict) -> dict:
-    """Ob diese Legung aus dem Abo erstellt werden kann."""
+    """Ob diese Legung ohne Einzelzahlung erstellt werden kann."""
     if reading["status"] not in ("drawn", "awaiting_payment"):
         return {}
+    if _free_account():
+        return {"redeem": True, "free": True}
     subscription = membership.active(session.get("user"))
     if not subscription or not membership.includes_readings(subscription, reading["service"]):
         return {}
@@ -451,9 +459,10 @@ def redeem(lang, reading_id):
     if not _csrf_ok():
         abort(400)
     item = _reading_or_404(reading_id)
+    free = _free_account()
     subscription = membership.active(session.get("user"))
     # erst prüfen: sonst würde eine offene Zahlungsseite geschlossen, ohne dass das Abo zahlt
-    if not subscription or not membership.can_redeem(subscription, item["service"]):
+    if not free and (not subscription or not membership.can_redeem(subscription, item["service"])):
         if subscription and membership.includes_readings(subscription, item["service"]):
             return redirect(url_for("web.reading", lang=lang, reading_id=reading_id), code=303)
         abort(404)
@@ -476,7 +485,11 @@ def redeem(lang, reading_id):
     except Exception:
         logger.exception("Abo-Einlösung für Legung %s: Zahlungsstand unbekannt", reading_id)
         return back("error_payment")
-    membership.redeem(reading_id, subscription)
+    if not free:
+        membership.redeem(reading_id, subscription)
+    elif store.move(reading_id, "drawn", "paid"):
+        store.update_reading(reading_id, user_id=free["id"])
+        service.start_generation(reading_id)
     return back()
 
 

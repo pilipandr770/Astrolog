@@ -1000,7 +1000,28 @@ def _payment_redirect_urls(phone: str) -> tuple[str, str]:
     )
 
 
+def _is_free(phone: str) -> bool:
+    return phone.lower() in Config.FREE_CONTACTS
+
+
+def _deliver_free(phone: str, state: dict) -> None:
+    """Kontakte aus FREE_CONTACTS: keine Bezahlseite, der Bericht entsteht sofort."""
+    if state.get("stripe_session_id"):
+        try:
+            stripe_service.expire_session(state["stripe_session_id"])
+        except Exception:
+            logger.warning("Bezahlseite für %s ließ sich nicht schließen", phone, exc_info=True)
+    # paid bleibt 0: in der Statistik zählen nur echte Zahlungen
+    conversation_state.update(phone, state="paid", paid=0, stripe_session_id=None)
+    bot_menu.say(phone, state, "free")
+    # nebenher wie beim Poller: die Erstellung dauert länger, als Telegram auf den Webhook wartet
+    threading.Thread(target=report_generator.generate_and_send_report, args=(phone,), daemon=True).start()
+
+
 def _send_payment_link(phone: str, state: dict, with_summary: bool) -> None:
+    if _is_free(phone):
+        _deliver_free(phone, state)
+        return
     success_url, cancel_url = _payment_redirect_urls(phone)
 
     try:
@@ -1029,6 +1050,9 @@ def _remind_payment(phone: str, state: dict) -> None:
     würde jede Erinnerung eine neue Session anlegen, aber nur die zuletzt
     gespeicherte stripe_session_id würde noch abgefragt.
     """
+    if _is_free(phone):
+        _deliver_free(phone, state)
+        return
     session_id = state.get("stripe_session_id")
     checkout_url = None
     if session_id:

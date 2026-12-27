@@ -64,6 +64,7 @@ TEXTS = {
         "pay_num": "Alles bereit!\n👤 {name}\n📅 {date}",
         "pay_text": "{summary}\n\n{service}: {price} €. Sobald die Zahlung bestätigt ist, kommt dein Bericht "
                     "automatisch hierher.",
+        "free": "🎁 Für dich kostenlos. Dein Bericht wird erstellt und kommt in wenigen Minuten hierher.",
         "btn_pay": "💳 Bezahlen: {price} €",
         "report_caption": "Hier ist dein Bericht. 🌙",
         "num_done": "Hast du Fragen dazu, schreib sie mir einfach.",
@@ -131,6 +132,7 @@ TEXTS = {
         "pay_num": "Всё готово!\n👤 {name}\n📅 {date}",
         "pay_text": "{summary}\n\n{service}: {price} €. Как только оплата подтвердится, отчёт придёт сюда "
                     "сам.",
+        "free": "🎁 Для вас бесплатно. Отчёт готовится и придёт сюда через несколько минут.",
         "btn_pay": "💳 Оплатить {price} €",
         "report_caption": "Ваш отчёт готов. 🌙",
         "num_done": "Если появятся вопросы по нему, просто напишите.",
@@ -196,6 +198,7 @@ TEXTS = {
         "pay_tarot": "Карти розкладено.\n❓ {question}",
         "pay_num": "Все готово!\n👤 {name}\n📅 {date}",
         "pay_text": "{summary}\n\n{service}: {price} €. Щойно оплату буде підтверджено, звіт прийде сюди сам.",
+        "free": "🎁 Для вас безкоштовно. Звіт готується і прийде сюди за кілька хвилин.",
         "btn_pay": "💳 Сплатити {price} €",
         "report_caption": "Ваш звіт готовий. 🌙",
         "num_done": "Якщо з'являться запитання щодо нього, просто напишіть.",
@@ -262,6 +265,7 @@ TEXTS = {
         "pay_num": "All set!\n👤 {name}\n📅 {date}",
         "pay_text": "{summary}\n\n{service}: {price} €. As soon as the payment is confirmed, your report "
                     "arrives here automatically.",
+        "free": "🎁 Free for you. Your report is being created and will arrive here in a few minutes.",
         "btn_pay": "💳 Pay {price} €",
         "report_caption": "Here is your report. 🌙",
         "num_done": "If you have questions about it, just write them.",

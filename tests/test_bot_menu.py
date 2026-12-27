@@ -293,3 +293,24 @@ def test_link_buttons_in_telegram_and_whatsapp():
     with patch.object(messaging.evolution_api, "send_text") as send:
         messaging.send_buttons("49", "t", [("Pay", "https://pay.example/#x"), ("Menu", "menu")], localize=False)
     assert send.call_args.args[1] == "t\n\nPay: https://pay.example/#x\n1️⃣ Menu"
+
+
+def test_free_contacts_get_the_report_without_a_payment_page(russian, stripe_calls, monkeypatch):
+    _, expire = stripe_calls
+    monkeypatch.setattr(Config, "FREE_CONTACTS", frozenset({PHONE}))
+    conversation_state.update(PHONE, full_name="Anna Berger", state="awaiting_num_date")
+    with patch.object(report_generator, "numerology_teaser", return_value="Кратко"), \
+         patch.object(dialog_manager.threading, "Thread") as thread:
+        _say("15.05.1990")
+    stripe_service.create_checkout_session.assert_not_called()
+    assert thread.call_args.kwargs["args"] == (PHONE,)
+    state = _state()
+    assert (state["state"], state["paid"], state["stripe_session_id"]) == ("paid", 0, None)
+    assert "бесплатно" in russian[-1][1]
+
+    # ein früher angebotener, noch unbezahlter Auftrag wird ebenso erstellt
+    conversation_state.update(PHONE, state="awaiting_payment", stripe_session_id="cs_old")
+    with patch.object(dialog_manager.threading, "Thread"):
+        _say("ссылка не работает")
+    expire.assert_called_once_with("cs_old")
+    assert _state()["state"] == "paid"

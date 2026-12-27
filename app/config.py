@@ -46,6 +46,12 @@ class Config:
     STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "")
     REPORT_PRICE_EUR = os.getenv("REPORT_PRICE_EUR", "9.99")
 
+    # Kontakte, die nichts bezahlen (Betreiber, Tests): "tg:123,49151…,name@example.org".
+    # Auf der Website gilt das nur für angemeldete Konten.
+    FREE_CONTACTS = frozenset(
+        p.strip().lower() for p in os.getenv("FREE_CONTACTS", "").split(",") if p.strip()
+    )
+
     # Tarot-Legung (app/services/tarot.py). Aus für alle, solange nicht
     # freigeschaltet; TAROT_PREVIEW_PHONES ("tg:123,49151…") darf vorab testen.
     TAROT_ENABLED = os.getenv("TAROT_ENABLED", "false").lower() == "true"

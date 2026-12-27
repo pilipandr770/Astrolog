@@ -252,6 +252,8 @@
   "btn_plan_resume": "Kündigung zurücknehmen",
   "redeem_text": "Dein Abo deckt diesen Bericht ab.",
   "redeem_used": "Das Kontingent deines Abos dafür ist in diesem Monat aufgebraucht.",
+  "btn_free": "Kostenlos erstellen",
+  "free_text": "Für dein Konto kostenlos.",
   "btn_redeem": "Mit meinem Abo erstellen",
   "consult_title": "Rückfragen zu diesem Bericht",
   "consult_intro": "Eine KI antwortet, und zwar nur aus diesem Bericht. Keine medizinische, rechtliche oder finanzielle Beratung.",

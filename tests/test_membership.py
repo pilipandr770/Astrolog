@@ -456,3 +456,25 @@ def test_abo_already_ended_at_stripe_does_not_block_deleting(shop, monkeypatch):
 def test_consultation_rules_fix_the_emergency_numbers():
     rules = claude_service._CONSULT_RULES
     assert "112" in rules and "0800 111 0 111" in rules and "KEINE" in rules
+
+
+def test_free_contact_orders_without_paying_but_only_when_logged_in(shop, monkeypatch):
+    monkeypatch.setattr(Config, "FREE_CONTACTS", frozenset({EMAIL}))
+    stranger = _client(shop.site)
+    reading_id = _drawn(stranger)
+    # die Adresse einzutippen reicht nicht
+    assert "/redeem" not in _page(stranger, reading_id)
+    assert _post(stranger, f"/de/reading/{reading_id}/redeem").status_code == 404
+
+    client = _client(shop.site)
+    user = _login(shop, client)
+    reading_id = _drawn(client)
+    page = _page(client, reading_id)
+    assert "Kostenlos erstellen" in page and "/checkout" not in page
+    started = []
+    monkeypatch.setattr(service, "start_generation", started.append)
+    _post(client, f"/de/reading/{reading_id}/redeem")
+    _post(client, f"/de/reading/{reading_id}/redeem")
+    item = store.get_reading(reading_id)
+    assert started == [reading_id]
+    assert (item["status"], item["user_id"], item["redeemed_at"]) == ("paid", user["id"], None)

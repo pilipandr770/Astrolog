@@ -252,6 +252,8 @@
   "btn_plan_resume": "Keep my plan",
   "redeem_text": "Your plan covers this report.",
   "redeem_used": "You have used everything your plan includes for this service this month.",
+  "btn_free": "Create for free",
+  "free_text": "Free for your account.",
   "btn_redeem": "Create with my plan",
   "consult_title": "Ask about this report",
   "consult_intro": "An AI answers, only from what is in this report. No medical, legal or financial advice.",
