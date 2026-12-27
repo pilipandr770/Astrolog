@@ -5,6 +5,8 @@ import re
 import sys
 from datetime import date
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.services import jyotish_book  # noqa: E402
@@ -86,6 +88,93 @@ def test_dignity():
     assert jyotish_book.dignity("Sun", 6) == "debilitated"
     assert jyotish_book.dignity("Sun", 4) == "own"
     assert jyotish_book.dignity("Sun", 1) == ""
+
+
+def _model(monkeypatch, texts, *fronts):
+    """Antworten in der Reihenfolge der Aufrufe: erst die Buchtexte, dann der vordere Teil."""
+    from types import SimpleNamespace
+
+    from app.services import claude_service
+
+    asked = []
+    answers = [texts, *fronts]
+
+    def create(**kwargs):
+        asked.append(kwargs)
+        answer = answers[len(asked) - 1]
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=answer)], stop_reason="tool_use")
+
+    monkeypatch.setattr(claude_service, "client", SimpleNamespace(messages=SimpleNamespace(create=create)))
+    monkeypatch.setattr(claude_service, "_with_extra_instructions", lambda system: system)
+    return claude_service, asked
+
+
+BLOCKS = [{"id": name, "facts": "F", "quotes": [{"source": "S", "text": "T"}]} for name in ("lagna", "Sun")]
+TEXTS = {"sections": [{"id": b["id"], "translation": f"Stelle {b['id']}", "for_you": "F"} for b in BLOCKS]}
+FRONT = {
+    "title": "Titel",
+    "overview": {"strengths": "S", "attention": "A", "try": "T"},
+    "themes": [{"id": "money", "text": "Geld", "sources": ["Sun", "erfunden"]},
+               {"id": "character", "text": "Wesen", "sources": []}],
+    "now": "Jetzt",
+}
+
+
+def test_report_is_ordered_by_area_of_life(monkeypatch):
+    claude_service, asked = _model(monkeypatch, TEXTS, FRONT)
+    result = claude_service.generate_jyotish_book_report({"language": "Russisch"}, BLOCKS)
+    assert [t["id"] for t in result["themes"]] == ["character", "money"]     # feste Reihenfolge
+    assert result["themes"][1]["sources"] == ["Sun"]                          # Erfundenes fällt weg
+    assert set(result["texts"]) == {"lagna", "Sun"} and len(asked) == 2
+    # Der vordere Teil entsteht aus den Übersetzungen, ohne die Regeln zum Zitieren
+    front = asked[1]
+    assert "Stelle Sun" in front["messages"][0]["content"] and "Fundstelle" not in front["system"]
+    for call in asked:
+        schema = call["tools"][0]["input_schema"]
+        assert call["tools"][0]["strict"] and set(schema["required"]) == set(schema["properties"])
+
+
+def test_front_that_names_planets_is_asked_again(monkeypatch):
+    leaking = {**FRONT, "now": "Юпитер в 11-м доме, как пишет книга."}
+    claude_service, asked = _model(monkeypatch, TEXTS, leaking, FRONT)
+    result = claude_service.generate_jyotish_book_report({"language": "Russisch"}, BLOCKS)
+    assert result["now"] == "Jetzt" and len(asked) == 3
+    assert "Юпитер" in asked[2]["messages"][0]["content"]
+
+
+def test_informal_address_in_the_appendix_is_repaired(monkeypatch):
+    from types import SimpleNamespace
+
+    informal = {"sections": [TEXTS["sections"][0] | {"for_you": "Для твоего знака это важно."},
+                             TEXTS["sections"][1]]}
+    fixed = {"texts": [{"id": "lagna", "text": "Для вашего знака это важно."},
+                       {"id": "Sun", "text": "nicht verlangt"}]}
+    claude_service, asked = _model(monkeypatch, informal, fixed, FRONT)
+    result = claude_service.generate_jyotish_book_report({"language": "Russisch"}, BLOCKS)
+    assert result["texts"]["lagna"]["for_you"] == "Для вашего знака это важно."
+    assert result["texts"]["Sun"]["for_you"] == "F" and len(asked) == 3
+    assert not claude_service._INFORMAL.search("Ваш путь, ваши стихи и цветы, отвод, старт, тип.")
+
+
+def test_everyday_words_are_no_leak():
+    from app.services import claude_service
+
+    fine = "Без страха и спешки: ваш дом, семья, получать радость, марш вперёд, місяць спокою."
+    assert not claude_service._FRONT_LEAKS.search(fine)
+    for word in ("Марс", "Раху", "Солнце", "по словам книги", "in the 7th house", "im 7. Haus", "сексуальной"):
+        assert claude_service._FRONT_LEAKS.search(word), word
+
+
+@pytest.mark.parametrize("texts, front", [
+    ({"sections": TEXTS["sections"][:1]}, FRONT),
+    (TEXTS, {k: v for k, v in FRONT.items() if k != "title"}),
+    (TEXTS, {k: v for k, v in FRONT.items() if k != "themes"}),
+    (TEXTS, {**FRONT, "overview": {"strengths": "S"}}),
+])
+def test_incomplete_report_is_rejected(monkeypatch, texts, front):
+    claude_service, _ = _model(monkeypatch, texts, front)
+    with pytest.raises(ValueError):
+        claude_service.generate_jyotish_book_report({"language": "Russisch"}, BLOCKS)
 
 
 def test_disputed_planet_carries_the_translators_objection():

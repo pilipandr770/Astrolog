@@ -340,5 +340,20 @@
   "gift_next": "On the following pages",
   "gift_page_title": "Your gift PDF",
   "gift_bot_message": "🎁 Want to give this report as a present? Add a cover with a name and your greeting here. The link works for 90 days.\n{link}",
-  "appendix_title": "Appendix: what the book says"
+  "appendix_title": "Appendix: what the book says",
+  "overview_strengths": "Your strengths",
+  "overview_attention": "What to keep an eye on",
+  "overview_try": "Something to try",
+  "theme_character": "Character and inner strength",
+  "theme_work": "Work and recognition",
+  "theme_money": "Money and livelihood",
+  "theme_relations": "Relationships",
+  "now_heading": "Your present time",
+  "theme_source": "Where this comes from",
+  "chart_how": "The square is divided into twelve houses, the areas of life. The top diamond is the first house and belongs to your rising sign; the other houses follow anticlockwise. The small numbers are the zodiac signs (1 Aries to 12 Pisces), the symbols are the planets with their degrees.",
+  "periods_title": "The periods of your life",
+  "periods_how": "Each coloured bar is the period of one planet. The upper scale shows your whole life, the lower one the current major period in its parts.",
+  "you_are_here": "you are here",
+  "explanation_title": "Explanation",
+  "jyotish_source_note": "The plain-language reading comes first; an AI wrote it from two old books, and “Something to try” is its own suggestion. What the books say word for word, with all their reservations, is in the appendix."
 }

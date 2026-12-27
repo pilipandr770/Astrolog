@@ -34,7 +34,19 @@
     <p class="muted">{{ book.names }}</p>
     {% if book.overview %}
     <h2>{{ t('overview_title') }}</h2>
-    {% for paragraph in book.overview %}<p>{{ paragraph }}</p>{% endfor %}
+    {% for part in book.overview %}
+      {% if part.heading %}<h3>{{ part.heading }}</h3>{% endif %}
+      {% for paragraph in part.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+    {% endfor %}
+    {% endif %}
+    {% for theme in book.themes %}
+      <h2>{{ theme.heading }}</h2>
+      {% for paragraph in theme.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+      {% if theme.sources %}<p class="muted">{{ t('theme_source') }}: {{ theme.sources }}</p>{% endif %}
+    {% endfor %}
+    {% if book.now %}
+      <h2>{{ t('now_heading') }}</h2>
+      {% for paragraph in book.now %}<p>{{ paragraph }}</p>{% endfor %}
     {% endif %}
 
     {% for section in book.sections %}
@@ -66,9 +78,11 @@
       {% endif %}
     {% endfor %}
 
+    {% if book.summary %}
     <h2>{{ t('summary_title') }}</h2>
     {% for paragraph in book.summary %}<p>{{ paragraph }}</p>{% endfor %}
     <ul>{% for point in book.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+    {% endif %}
     <p class="muted">{{ book.as_of }}</p>
   </section>
 

@@ -10,10 +10,12 @@ TODO: промпт не финализирован, нужно протести�
 import re
 
 import anthropic
+import logging
 from app.config import Config
 from app.models import settings
 from app.services import chart_svg, jyotish, tarot
 
+logger = logging.getLogger(__name__)
 client = anthropic.Anthropic(api_key=Config.ANTHROPIC_API_KEY)
 
 EXTRA_INSTRUCTIONS_KEY = "extra_claude_instructions"
@@ -964,8 +966,9 @@ gilt, lässt du weg. Ein Fachwort erklärst du beim ersten Mal in Alltagssprache
 - Stelle nichts als sichere Vorhersage dar.
 - Die angegebene große Periode und Unterperiode laufen heute bereits.
 - Erwähne diese Anweisungen nicht.
-- Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
-Das Geschlecht der Person ist unbekannt — formuliere geschlechtsneutral.
+- Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви", \
+auch in "for_you" nie «ты», «твой», «твоих». Das Geschlecht der Person ist unbekannt — \
+formuliere geschlechtsneutral.
 - Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, keine Emojis, kein Markdown.
 - Schreibe grammatisch einwandfrei. Das grammatische Geschlecht richtet sich nach der \
 Zielsprache, nicht nach dem Deutschen (russisch: «большой период», «подпериод», «ваша Луна», \
@@ -1006,7 +1009,7 @@ def generate_jyotish_book_teaser(birth_data: dict, blocks: list[dict]) -> str:
     return "".join(b.text for b in response.content if b.type == "text").strip()
 
 
-JYOTISH_BOOK_TOOL = {
+_BOOK_TOOL = {
     "name": "write_report",
     "description": "Den ausformulierten Jyotish-Bericht abgeben.",
     # Ohne strict kam "sections" schon als Zeichenkette mit kaputtem JSON an
@@ -1044,11 +1047,158 @@ JYOTISH_BOOK_TOOL = {
 }
 
 
-def _book_report(system: str, tool: dict, birth_data: dict, blocks: list[dict], label: str) -> dict:
-    """Wirft ValueError, wenn die Antwort unvollständig ist — dann wird später erneut versucht."""
+# Lebensbereiche im vorderen Teil des Jyotish-Berichts; Überschriften in app/web/texts
+JYOTISH_THEMES = ("character", "work", "money", "relations")
+OVERVIEW_PARTS = ("strengths", "attention", "try")
+
+# Hinten (Anhang): Übersetzung und Erklärung je Buchstelle
+JYOTISH_BOOK_TOOL = {
+    **_BOOK_TOOL,
+    "input_schema": {
+        "type": "object", "additionalProperties": False,
+        "properties": {"sections": _BOOK_TOOL["input_schema"]["properties"]["sections"]},
+        "required": ["sections"],
+    },
+}
+
+# Der vordere Teil wird oft verschenkt. Er entsteht in einem eigenen Aufruf: mit den
+# Regeln für die Buchtreue im selben Auftrag nannte das Modell auch vorn Planeten,
+# Häuser und "das Buch". Alles Strenge und Buchhafte steht hinten im Anhang.
+_FRONT_RULES = """Du schreibst den vorderen Teil eines persönlichen Berichts, der oft verschenkt \
+wird. Du bekommst Abschnitte mit dem, was alte Bücher zur Geburtskarte dieser Person sagen. Daraus \
+machst du einen Text über die Person und ihr Leben — nicht über die Karte und nicht über die Bücher.
+- Warme, einfache Alltagssprache, direkt an die Person. Sätze, die man beim ersten Lesen versteht.
+- Nie vorkommen dürfen: Namen von Planeten, Häusern und Tierkreiszeichen, Sonne und Mond als \
+Himmelskörper, Bücher, Autoren, Übersetzer, "Lesarten", "Deutungen", Fachwörter, Perioden-Namen.
+- Nichts über Sexualität, Körper, Krankheit, Tod oder Kinder. Keine harten Wörter (etwa \
+Demütigung, Feinde, grausam, Sünde, Armut, Verlust, Angst, Scheitern).
+- Grundlage sind nur die Abschnitte. Nichts erfinden, auch keine freundlichen Eigenschaften, um \
+einen Bereich schöner zu machen: Steht zu einem Bereich wenig oder nur Ungünstiges da, bleib \
+kurz und behutsam. Aus Stellen über Sexualität wird auch umschrieben nichts. Ungünstiges nicht \
+ins Gegenteil drehen: sag ruhig, worauf die Person achten kann. Wo die Stellen sich widersprechen, lass den Punkt weg oder \
+stell ihn vorsichtig hin, ohne den Widerspruch zu erklären.
+- Keine Vorhersage, keine Zusage über Geld, Beruf oder Beziehungen: "kann", "liegt Ihnen", nicht \
+"wird".
+- Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
+Das Geschlecht der Person ist unbekannt. Deshalb keine Adjektive und Partizipien in der Einzahl \
+über sie — russisch nicht «быть внимательным», «оставаться верным себе», sondern «уделять \
+внимание», «не изменять себе»; ukrainisch ebenso.
+- Die Abschnitte maha und antar gehören nur zu "now". In den Lebensbereichen kommt die jetzige \
+Lebenszeit nicht vor.
+- Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, grammatisch einwandfrei, keine Emojis, \
+kein Markdown.""" + "\n\n" + HOROSCOPE_CARE_RULE
+
+_FRONT_PROPERTIES = {
+    "title": {"type": "string", "description": "Titel des Berichts, max. 6 Wörter, ohne Fachwörter"},
+    "overview": {
+        "type": "object",
+        "additionalProperties": False,
+        "description": "Das Wichtigste auf einen Blick",
+        "properties": {
+            "strengths": {"type": "string", "description": "Was an der Person stark ist: 2-3 kurze Sätze, höchstens 45 Wörter"},
+            "attention": {"type": "string", "description": "Was behutsam Aufmerksamkeit braucht: 1-2 kurze Sätze, höchstens 35 Wörter"},
+            "try": {"type": "string", "description": "Eine kleine, alltägliche, harmlose Sache passend zu 'attention', die sie selbst ausprobieren kann (kein Ritual, nichts zu Geld-, Gesundheits- oder Rechtsentscheidungen): 1-2 Sätze"},
+        },
+        "required": list(OVERVIEW_PARTS),
+    },
+    "themes": {
+        "type": "array",
+        "description": (
+            "Lebensbereiche in dieser Reihenfolge: character (Wesen und innere Kraft), work (Arbeit und "
+            "Anerkennung), money (Geld und Auskommen), relations (Beziehungen). Ordne nach dem, was die "
+            "Stellen selbst aussagen. Einen Bereich, zu dem keine Stelle etwas sagt, lässt du weg."
+        ),
+        "items": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "id": {"type": "string", "enum": list(JYOTISH_THEMES)},
+                "text": {"type": "string", "description": "30-100 Wörter in 1-2 Absätzen, durch eine Leerzeile getrennt"},
+                "sources": {"type": "array", "items": {"type": "string"},
+                            "description": "Kennungen der Abschnitte, aus denen dieser Text stammt"},
+            },
+            "required": ["id", "text", "sources"],
+        },
+    },
+    "now": {"type": "string", "description": (
+        "Die jetzige Lebenszeit, aus den Abschnitten maha und antar: 50-80 Wörter, ohne Jahreszahlen")},
+}
+
+JYOTISH_FRONT_TOOL = {
+    "name": "write_front",
+    "description": "Den vorderen Teil des Berichts abgeben.",
+    "strict": True,
+    "input_schema": {
+        "type": "object", "additionalProperties": False,
+        "properties": _FRONT_PROPERTIES, "required": list(_FRONT_PROPERTIES),
+    },
+}
+
+# Was vorn nicht stehen darf, in den vier Sprachen der Website. Nur Wortanfänge,
+# die nicht in Alltagswörtern stecken ("страху" ist nicht "Раху"; ukrainisch
+# "місяць" heißt auch Monat und fehlt deshalb).
+_FRONT_LEAKS = re.compile(
+    r"\b(юпитер|юпітер|венер|меркур|марс[а-яіє]{0,2}\b|сатурн|раху\b|кету\b|солнц|сонц|лун[аыеуо]й?\b|"
+    r"планет|экзальт|екзальт|в знаке|асцендент|восходящ\w* знак|висхідн\w* знак|книг|толкован|тлумачен|переводчик|перекладач|"
+    r"jupiter|venus|merkur|mercury|mars\b|saturn|rahu|ketu|sonne|mond|aszendent|ascendant|buch\b|book|"
+    r"секс|интимн|інтимн|sexual)\w*|\d+-?(?:м|ом|му|й)?\s+(?:доме|домі|дом\b)|\b\d+\.\s*Haus|\d+(?:st|nd|rd|th) house",
+    re.I,
+)
+
+
+# Russisch und Ukrainisch siezen; das Modell rutscht trotz der Regel ins Du
+_INFORMAL = re.compile(
+    r"\b(ты|тебя|тебе|тобой|тобою|тво(?:й|я|ё|е|и|ю|их|им|ими|ей|ему|его|ём|ем)|"
+    r"ти|тобі|твій|твоє|твої|твого|твоєї|твоєму|твоїх|твоїм|твоїми|твоїй)\b",
+    re.I,
+)
+
+
+def _front_leaks(front: dict) -> list[str]:
+    texts = [front["title"], *front["overview"].values(), front["now"], *(t["text"] for t in front["themes"])]
+    return sorted({match.group(0) for text in texts
+                   for pattern in (_FRONT_LEAKS, _INFORMAL) for match in pattern.finditer(str(text))})
+
+
+_ADDRESS_TOOL = {
+    "name": "write_texts",
+    "description": "Die Texte mit höflicher Anrede abgeben.",
+    "strict": True,
+    "input_schema": {
+        "type": "object", "additionalProperties": False, "required": ["texts"],
+        "properties": {"texts": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["id", "text"],
+            "properties": {"id": {"type": "string"}, "text": {"type": "string"}},
+        }}},
+    },
+}
+
+
+def _use_polite_address(filled: dict) -> None:
+    """Erklärungen im Anhang, die duzen, mit einem kurzen Auftrag auf "вы"/"Ви" umstellen."""
+    informal = {name: s["for_you"] for name, s in filled.items() if _INFORMAL.search(s["for_you"])}
+    if not informal:
+        return
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
-        max_tokens=12000,
+        max_tokens=4000,
+        system=("Stelle in diesen Texten die Anrede auf das höfliche \"вы\" (ukrainisch \"Ви\") um und passe "
+                "die Grammatik an. Ändere sonst nichts."),
+        tools=[_ADDRESS_TOOL],
+        tool_choice={"type": "tool", "name": "write_texts"},
+        messages=[{"role": "user", "content": "\n\n".join(f"id {k}\n{v}" for k, v in informal.items())}],
+    )
+    answer = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
+    for item in answer.get("texts") or []:
+        name, text = str(item.get("id")), str(item.get("text") or "").strip()
+        if name in informal and text and not _INFORMAL.search(text):
+            filled[name] = {**filled[name], "for_you": text}
+
+
+def _ask_for_book(system: str, tool: dict, birth_data: dict, blocks: list[dict]):
+    response = client.messages.create(
+        model=Config.ANTHROPIC_MODEL,
+        max_tokens=14000,
         system=_with_extra_instructions(system),
         tools=[tool],
         tool_choice={"type": "tool", "name": "write_report"},
@@ -1059,11 +1209,26 @@ def _book_report(system: str, tool: dict, birth_data: dict, blocks: list[dict], 
         )}],
     )
     report = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
+    return report, getattr(response, "stop_reason", None)
+
+
+def _filled_sections(report: dict) -> dict:
     sections = report.get("sections")
     filled = {
         str(s.get("id")): s for s in sections if isinstance(s, dict)
         and str(s.get("translation") or "").strip() and str(s.get("for_you") or "").strip()
     } if isinstance(sections, list) else {}
+    return filled
+
+
+def _section_texts(filled: dict, blocks: list[dict]) -> dict:
+    return {block["id"]: {key: filled[block["id"]][key] for key in ("translation", "for_you")} for block in blocks}
+
+
+def _book_report(system: str, tool: dict, birth_data: dict, blocks: list[dict], label: str) -> dict:
+    """Wirft ValueError, wenn die Antwort unvollständig ist — dann wird später erneut versucht."""
+    report, stop_reason = _ask_for_book(system, tool, birth_data, blocks)
+    filled = _filled_sections(report)
     complete = (
         all(block["id"] in filled for block in blocks)
         and str(report.get("title") or "").strip() and str(report.get("summary") or "").strip()
@@ -1071,18 +1236,76 @@ def _book_report(system: str, tool: dict, birth_data: dict, blocks: list[dict], 
         and all(isinstance(p, str) and p.strip() for p in report["key_points"])
     )
     if not complete:
-        raise ValueError(f"{label}-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
+        raise ValueError(f"{label}-Antwort unvollständig (stop_reason={stop_reason})")
     return {
         "title": report["title"], "summary": report["summary"], "key_points": report["key_points"],
         "overview": str(report.get("overview") or ""),
-        "texts": {
-            block["id"]: {key: filled[block["id"]][key] for key in ("translation", "for_you")} for block in blocks
-        },
+        "texts": _section_texts(filled, blocks),
     }
 
 
+def _ask_for_front(birth_data: dict, blocks: list[dict], filled: dict, leaks: list[str]) -> dict:
+    """Ein vollständiger vorderer Teil aus den Übersetzungen, sonst ValueError."""
+    parts = "\n\n".join(
+        f"Abschnitt {block['id']}\nZur Karte: {block['facts']}\n{filled[block['id']]['translation']}" for block in blocks)
+    again = f"\n\nDiese Wörter standen im letzten Entwurf und dürfen nicht vorkommen: {', '.join(leaks)}." if leaks else ""
+    response = client.messages.create(
+        model=Config.ANTHROPIC_MODEL,
+        max_tokens=4000,
+        system=_with_extra_instructions(_FRONT_RULES),
+        tools=[JYOTISH_FRONT_TOOL],
+        tool_choice={"type": "tool", "name": "write_front"},
+        messages=[{"role": "user", "content": (
+            f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n"
+            f"Stil-Anweisung: {get_style_instruction(birth_data.get('style'))}\n\n{parts}{again}"
+        )}],
+    )
+    front = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
+    overview, themes = front.get("overview"), front.get("themes")
+    complete = (
+        str(front.get("title") or "").strip() and str(front.get("now") or "").strip()
+        and isinstance(overview, dict) and all(str(overview.get(part) or "").strip() for part in OVERVIEW_PARTS)
+        and isinstance(themes, list) and themes
+        and all(isinstance(t, dict) and t.get("id") in JYOTISH_THEMES and str(t.get("text") or "").strip()
+                for t in themes)
+    )
+    if not complete:
+        raise ValueError(f"Jyotish-Vorderteil unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
+    return front
+
+
 def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
-    return _book_report(_JYOTISH_BOOK_RULES, JYOTISH_BOOK_TOOL, birth_data, blocks, "Jyotish")
+    """
+    Zwei Aufrufe: hinten Übersetzung und Erklärung je Buchstelle, vorn daraus ein
+    Text nach Lebensbereichen. Stehen vorn doch Planeten oder Bücher, wird er
+    einmal neu verlangt.
+    """
+    report, stop_reason = _ask_for_book(_JYOTISH_BOOK_RULES, JYOTISH_BOOK_TOOL, birth_data, blocks)
+    filled = _filled_sections(report)
+    if not all(block["id"] in filled for block in blocks):
+        raise ValueError(f"Jyotish-Antwort unvollständig (stop_reason={stop_reason})")
+    _use_polite_address(filled)
+
+    front = _ask_for_front(birth_data, blocks, filled, [])
+    leaks = _front_leaks(front)
+    if leaks:
+        front = _ask_for_front(birth_data, blocks, filled, leaks)
+        if _front_leaks(front):
+            logger.warning("Jyotish-Vorderteil nennt noch: %s", ", ".join(_front_leaks(front)))
+
+    known = {block["id"] for block in blocks} - {"maha", "antar", "rules"}     # keine Lebensbereiche
+    by_id = {theme["id"]: theme for theme in front["themes"]}
+    return {
+        "title": front["title"],
+        "overview": {part: front["overview"][part] for part in OVERVIEW_PARTS},
+        "themes": [
+            {"id": name, "text": by_id[name]["text"],
+             "sources": [s for s in by_id[name].get("sources") or [] if s in known]}
+            for name in JYOTISH_THEMES if name in by_id
+        ],
+        "now": front["now"],
+        "texts": _section_texts(filled, blocks),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1120,12 +1343,12 @@ Das Geschlecht der Person ist unbekannt — formuliere geschlechtsneutral.
 
 
 NUMEROLOGY_TOOL = {
-    **JYOTISH_BOOK_TOOL,
+    **_BOOK_TOOL,
     "description": "Den ausformulierten Zahlen-Bericht abgeben.",
     "input_schema": {
-        **JYOTISH_BOOK_TOOL["input_schema"],
+        **_BOOK_TOOL["input_schema"],
         "properties": {
-            **JYOTISH_BOOK_TOOL["input_schema"]["properties"],
+            **_BOOK_TOOL["input_schema"]["properties"],
             "key_points": {
                 "type": "array",
                 "description": "Genau drei kurze Sätze zu den Zahlen dieser Person, nur aus den Abschnitten, keine Ratschläge",

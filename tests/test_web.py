@@ -554,7 +554,10 @@ def jyotish_site(horo, monkeypatch):
             raise ValueError("unvollständig")
         horo.prompts.append((birth_data, blocks))
         return {
-            "title": "Zwei Bücher, eine Karte", "summary": "Eins.\nZwei.", "key_points": ["A"],
+            "title": "Zwei Bücher, eine Karte",
+            "overview": {"strengths": "Stark.", "attention": "Achtsam.", "try": "Probier es."},
+            "themes": [{"id": "work", "text": "<script>x</script>", "sources": ["Sun"]}],
+            "now": "Jetzt.",
             "texts": {b["id"]: {"translation": f"Übersetzt {b['id']}", "for_you": "<script>x</script>"} for b in blocks},
         }
 
@@ -621,6 +624,9 @@ def test_jyotish_purchase_report_pdf_cabinet_and_export(jyotish_site):
 
     page = _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
     assert "Zwei Bücher, eine Karte" in page and "Übersetzt Moon" in page
+    # Vorn nach Lebensbereichen, mit Fundstelle in Kartenworten
+    assert i18n.t("de", "theme_work") in page and i18n.t("de", "overview_strengths") in page
+    assert f"{i18n.t('de', 'theme_source')}: {i18n.planet_name('Sun', 'de')}" in page
     # Zitate und Fundstellen kommen aus den Büchern, nicht vom Modell
     assert "Brihat Jataka, Kap. XX" in page and "Jataka Chandrika, Vers" in page and "occupy" in page
     assert "<script>x" not in page

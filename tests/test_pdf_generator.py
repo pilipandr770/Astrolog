@@ -147,6 +147,41 @@ def test_generate_jyotish_report_pdf_with_chart_and_timeline(tmp_path):
     assert os.path.getsize(output) > 1000
 
 
+def test_jyotish_book_report_and_its_gift_edition(tmp_path, monkeypatch):
+    """Ganzer Weg mit echtem WeasyPrint; im Geschenk entfällt das zweite Deckblatt."""
+    import json
+
+    from app.services import claude_service
+    from app.web import jyotish
+
+    def report(birth_data, blocks):
+        return {
+            "title": "Ваша карта",
+            "overview": {"strengths": "Сила.", "attention": "Внимание.", "try": "Попробуйте."},
+            "themes": [{"id": "work", "text": "Про дело.\n\nЕщё абзац.", "sources": ["Sun", "Moon"]}],
+            "now": "Сейчас.",
+            "texts": {b["id"]: {"translation": "Перевод.\nВторой.", "for_you": "Пояснение."} for b in blocks},
+        }
+
+    monkeypatch.setattr(claude_service, "generate_jyotish_book_report", report)
+    signs = {"Sun": 0, "Moon": 1, "Mars": 2, "Mercury": 3, "Jupiter": 4, "Venus": 5, "Saturn": 6,
+             "Rahu": 7, "Ketu": 1}
+    houses = {name: {"sign_index": sign, "degree": 10.0, "longitude": sign * 30 + 10.0, "house": sign + 1}
+              for name, sign in signs.items()}
+    reading = {"lang": "ru", "data": json.dumps({
+        "houses": houses, "birth_date": "1985-03-12", "birth_time": "14:30", "birth_place": "Berlin"})}
+    path = str(tmp_path / "jyotish.pdf")
+    jyotish.make_report(reading, "Russisch", path)
+
+    pages = PdfReader(path).pages
+    text = "".join(page.extract_text() for page in pages)
+    for expected in ("Про дело.", "Дело и признание", "Откуда это", "вы сейчас здесь", "Периоды вашей жизни"):
+        assert expected in text
+    gift = PdfReader(io.BytesIO(pdf_generator.gift_pdf(path, "ru", "jyotish", "Оля", "self", "", "")))
+    assert len(gift.pages) == len(pages)        # ein Deckblatt dazu, eines weg
+    assert "Главное" in gift.pages[1].extract_text()
+
+
 @pytest.mark.parametrize("greeting, extra_pages", [("С днём рождения!\nПусть всё получится.", 2), ("", 1)])
 def test_gift_puts_cover_and_greeting_before_the_report(tmp_path, greeting, extra_pages):
     report = str(tmp_path / "report.pdf")

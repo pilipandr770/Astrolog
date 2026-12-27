@@ -95,12 +95,13 @@ def make_report(reading: dict, language: str, path: str) -> dict:
         "place": report_generator._short_place(data["birth_place"]),
     }
     pdf_generator.generate_jyotish_book_pdf(
-        path, meta, data["houses"], present(result, lang), i18n.texts(lang), timeline(reading, analysis["today"]),
+        path, meta, data["houses"], present(result, lang), i18n.texts(lang),
+        timeline(reading, analysis["today"], i18n.t(lang, "you_are_here")), horoscope.view(reading, lang)["rows"],
     )
     return result
 
 
-def timeline(reading: dict, today: str) -> Markup:
+def timeline(reading: dict, today: str, marker: str = "") -> Markup:
     """Zeitstrahl der Perioden: nur Symbole und Jahreszahlen, sprachfrei."""
     data = horoscope.data_of(reading)
     birth = date.fromisoformat(data["birth_date"])
@@ -109,6 +110,7 @@ def timeline(reading: dict, today: str) -> Markup:
     maha = dasha.compute_current_dasha(moon, birth, now)["mahadasha"]
     return Markup(chart_svg.dasha_timeline_svg(
         dasha.compute_mahadasha_sequence(moon, birth), dasha.compute_antardasha_sequence(maha), now, birth,
+        marker=marker,
     ))
 
 
@@ -116,6 +118,10 @@ def _reference(quote: dict, lang: str) -> str:
     pages = "–".join(str(p) for p in quote["pages"])
     key = f"ref_{quote['book']}" + ("_note" if quote["note"] else "")
     return i18n.t(lang, key).format(number=quote["number"], pages=pages)
+
+
+def _paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in (text or "").split("\n") if p.strip()]
 
 
 def present(result: dict, lang: str) -> dict:
@@ -148,6 +154,13 @@ def present(result: dict, lang: str) -> dict:
         for part in result["antardashas"]
     ]
     upcoming = result["next_maha"]
+    headings = {section["id"]: section["heading"] for section in sections}
+    overview = model.get("overview") or ""
+    if isinstance(overview, dict):
+        overview = [{"heading": t(f"overview_{part}"), "paragraphs": _paragraphs(overview[part])}
+                    for part in ("strengths", "attention", "try") if overview.get(part)]
+    else:       # Berichte von vor der Gliederung nach Lebensbereichen
+        overview = [{"heading": "", "paragraphs": _paragraphs(overview)}] if overview else []
     return {
         "title": model.get("title", ""),
         "sections": sections,
@@ -159,8 +172,15 @@ def present(result: dict, lang: str) -> dict:
             for original, english in jyotish_book.period_data()["names"].items()
             if original != i18n.planet_name(english, lang)
         )),
-        "overview": [p.strip() for p in model.get("overview", "").split("\n") if p.strip()],
-        "summary": [p.strip() for p in model.get("summary", "").split("\n") if p.strip()],
+        "overview": overview,
+        "themes": [
+            {"id": theme["id"], "heading": t(f"theme_{theme['id']}"), "paragraphs": _paragraphs(theme["text"]),
+             "sources": " · ".join(headings[s] for s in theme["sources"] if s in headings)}
+            for theme in model.get("themes", [])
+        ],
+        "now": _paragraphs(model.get("now", "")),
+        "periods": [line for s in sections if s["id"] in ("maha", "antar") for line in s["facts"][:1]],
+        "summary": _paragraphs(model.get("summary", "")),
         "key_points": model.get("key_points", []),
         "as_of": t("as_of").format(date=_day(result["today"])),
     }

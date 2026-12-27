@@ -226,11 +226,13 @@ def dasha_timeline_svg(
     today: date,
     birth_date: date,
     max_age_years: int = 100,
+    marker: str = "",
 ) -> str:
     """
     mahadashas — dasha.compute_mahadasha_sequence(); antardashas —
     dasha.compute_antardasha_sequence(<laufende Mahadasha>). Der Lebensstrahl
     wird bei max_age_years abgeschnitten (120-Jahres-Zyklus wäre unnötig lang).
+    marker: Beschriftung der "Heute"-Marke in der Sprache des Berichts.
     """
     width, x0 = 640, 10
     horizon = date(birth_date.year + max_age_years, birth_date.month, min(birth_date.day, 28))
@@ -245,10 +247,18 @@ def dasha_timeline_svg(
 
     has_antar = bool(antardashas)
     height = 170 if has_antar else 72
+    top = -14 if marker else 0
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width + 2 * x0} {height}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {top} {width + 2 * x0} {height - top}" '
         f'width="100%">'
     ]
+    if marker and life[0]["start_date"] <= today < life[-1]["end_date"]:
+        x = x0 + width * _fraction(today, life[0]["start_date"], life[-1]["end_date"])
+        anchor = "start" if x < 80 else "end" if x > width - 80 else "middle"
+        parts.append(
+            f'<text x="{x:.1f}" y="-2" font-family="{GLYPH_FONT}" font-size="12" fill="#2b2320" '
+            f'text-anchor="{anchor}">{escape(marker)}</text>'
+        )
     parts += _timeline_bar(
         life, today, x0, 18, width, 30,
         lambda d: str(d.year), current_maha_lord,

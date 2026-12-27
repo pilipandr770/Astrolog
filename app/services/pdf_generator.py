@@ -28,6 +28,8 @@ from app.services import chart_svg, tarot
 from app.web import i18n
 
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "..", "templates")
+# PDF-Stichwort eines Berichts, dessen Deckblatt in der Geschenk-Ausgabe entfallen darf
+COVER_OPTIONAL = "cover-optional"
 # fontTools meldet jede Schrift-Tabelle auf INFO — echte Fehler gingen darin unter
 logging.getLogger("fontTools").setLevel(logging.WARNING)
 
@@ -186,24 +188,26 @@ def generate_jyotish_report_pdf(
 
 
 def generate_jyotish_book_pdf(
-    output_path: str, birth_data: dict, houses: dict, book: dict, labels: dict, timeline: str,
+    output_path: str, birth_data: dict, houses: dict, book: dict, labels: dict, timeline: str, positions: list,
 ):
     """
-    Jyotish-Bericht der Website: book aus app.web.jyotish.present() — Zitate aus
-    den Büchern, dazu Übersetzung und Erklärung des Modells; labels sind die
-    festen Texte der Sprache.
+    Jyotish-Bericht der Website: book aus app.web.jyotish.present() — vorn die
+    Deutung nach Lebensbereichen, hinten Zitate, Übersetzung und Erklärung;
+    labels sind die festen Texte der Sprache, positions die Zeilen der
+    Planetentabelle (app.web.horoscope.view).
     """
     return _render(
         "jyotish_book_report.html",
         output_path,
-        " ".join(book["summary"]),
+        " ".join(p for theme in book["themes"] for p in theme["paragraphs"]),
         method_label="Jyotish · Vimshottari Dasha",
         title=book["title"],
         birth_data=birth_data,
         chart_svg=Markup(chart_svg.north_indian_chart_svg(
-            houses, line_color="#c9a24a", text_color="#f4ecdc", sign_color="#c9a24a",
-            lagna_fill="rgba(201,162,74,0.10)",
+            houses, line_color="#9a7a3a", text_color="#2b2320", sign_color="#8a6a2a",
         )),
+        wheel_svg=Markup(chart_svg.zodiac_wheel_svg()),
+        positions=positions,
         book=book,
         labels=labels,
         timeline=Markup(timeline),
@@ -256,8 +260,10 @@ def generate_tarot_report_pdf(output_path: str, question: str, spread: list, rea
 def gift_pdf(report_path: str, lang: str, kind: str, name: str, occasion: str, greeting: str, sender: str) -> bytes:
     """
     Geschenk-Ausgabe: Deckblatt mit Namen und (falls vorhanden) eine Seite mit
-    Glückwünschen, danach der fertige Bericht unverändert. Name und Gruß kommen
-    vom Kunden — das Template maskiert sie (autoescape).
+    Glückwünschen, danach der fertige Bericht. Dessen eigenes Deckblatt entfällt,
+    wenn er es als entbehrlich kennzeichnet (nichts darauf, was innen fehlt) —
+    sonst lägen zwei Deckblätter hintereinander. Name und Gruß kommen vom
+    Kunden — das Template maskiert sie (autoescape).
     """
     texts = i18n.texts(lang)
     cover = env.get_template("gift.html").render(
@@ -274,7 +280,9 @@ def gift_pdf(report_path: str, lang: str, kind: str, name: str, occasion: str, g
     )
     writer = PdfWriter()
     writer.append(PdfReader(io.BytesIO(HTML(string=cover, base_url=TEMPLATE_DIR).write_pdf())))
-    writer.append(report_path)
+    report = PdfReader(report_path)
+    skip = 1 if COVER_OPTIONAL in str((report.metadata or {}).get("/Keywords", "")) else 0
+    writer.append(report, pages=(skip, len(report.pages)))
     result = io.BytesIO()
     writer.write(result)
     return result.getvalue()

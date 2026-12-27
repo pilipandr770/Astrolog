@@ -340,5 +340,20 @@
   "gift_next": "Auf den nächsten Seiten",
   "gift_page_title": "Dein Geschenk-PDF",
   "gift_bot_message": "🎁 Du möchtest den Bericht verschenken? Hier setzt du Namen und Glückwünsche davor. Der Link gilt 90 Tage.\n{link}",
-  "appendix_title": "Anhang: Was im Buch steht"
+  "appendix_title": "Anhang: Was im Buch steht",
+  "overview_strengths": "Deine Stärken",
+  "overview_attention": "Worauf du achten kannst",
+  "overview_try": "Was du ausprobieren kannst",
+  "theme_character": "Wesen und innere Kraft",
+  "theme_work": "Arbeit und Anerkennung",
+  "theme_money": "Geld und Auskommen",
+  "theme_relations": "Beziehungen",
+  "now_heading": "Deine jetzige Zeit",
+  "theme_source": "Woher das kommt",
+  "chart_how": "Das Quadrat ist in zwölf Häuser geteilt, die Lebensbereiche. Die obere Raute ist das erste Haus und gehört zum Aszendenten; die weiteren Häuser folgen gegen den Uhrzeigersinn. Die kleinen Zahlen sind die Nummern der Tierkreiszeichen (1 Widder bis 12 Fische), die Symbole die Planeten mit ihren Graden.",
+  "periods_title": "Die Perioden deines Lebens",
+  "periods_how": "Jeder farbige Balken ist die Periode eines Planeten. Oben das ganze Leben, unten die jetzige große Periode in ihren Abschnitten.",
+  "you_are_here": "du bist hier",
+  "explanation_title": "Erklärung",
+  "jyotish_source_note": "Vorn steht die Deutung in einfachen Worten; eine KI hat sie nach zwei alten Büchern geschrieben, und „Was du ausprobieren kannst“ ist ihr eigener Vorschlag. Was wörtlich in den Büchern steht, mit allen Einschränkungen, findest du im Anhang."
 }

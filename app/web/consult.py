@@ -42,10 +42,13 @@ def context(reading: dict) -> str:
     if reading["service"] == horoscope.JYOTISH:
         book = jyotish.present(result, lang)
         periods = "; ".join(f"{p['planet']} {p['start']}–{p['end']} ({p['mark']})" for p in book["antardashas"])
+        front = [f"{part['heading']}: {' '.join(part['paragraphs'])}".lstrip(": ")
+                 for part in [*book["overview"], *book["themes"]]]
         return _lines(
-            "Dienst: Jyotish-Horoskop (Brihat Jataka und Jataka Chandrika)", _sections(book["sections"]),
+            "Dienst: Jyotish-Horoskop (Brihat Jataka und Jataka Chandrika)", *front, " ".join(book["now"]),
+            _sections(book["sections"]),
             periods and f"Unterperioden: {periods}", book["next_maha"],
-            "Zusammenfassung: " + " ".join(book["summary"]), *book["key_points"],
+            book["summary"] and "Zusammenfassung: " + " ".join(book["summary"]), *book["key_points"],
         )
 
     if reading["service"] == numerology.SERVICE:
