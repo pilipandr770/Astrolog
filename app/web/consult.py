@@ -8,6 +8,7 @@ import time
 from datetime import date
 
 from app.config import Config
+from app.services import tarot
 from app.web import horoscope, i18n, jyotish, membership, numerology, service, store
 
 QUESTION_LENGTH = (3, 600)
@@ -58,24 +59,30 @@ def context(reading: dict) -> str:
              "facts": [numerology._for_model(block, result["calc"], lang)["facts"]], **texts.get(block["id"], {})}
             for block in result["blocks"] if block["quotes"]
         ]
+        book = numerology.present(result, lang)
+        front = [f"{part['heading']}: {' '.join(part['paragraphs'])}".lstrip(": ")
+                 for part in [*book["overview"], *book["themes"]]]
         return _lines(
             "Dienst: Zahlen nach Cheiro's Book of Numbers",
             f"Geburtszahl {result['calc']['birth_number']}, Namenszahl {result['calc']['name_number']}",
-            _sections(sections), "Zusammenfassung: " + result["model"]["summary"], *result["model"]["key_points"],
+            *front, " ".join(book["lucky"]), _sections(sections),
+            book["summary"] and "Zusammenfassung: " + " ".join(book["summary"]), *book["key_points"],
         )
 
-    cards = []
+    cards = [f"{part['heading']}: {' '.join(part['paragraphs'])}".lstrip(": ")
+             for part in tarot.overview_parts(result)]
     for card, text in zip(service.spread_of(reading), result["cards"]):
         cards.append(_lines(
             f"## {card['number']}. {text['position_name']}: {text['card_name']}"
             + (" (umgekehrt)" if card["reversed"] else ""),
+            text.get("front"),
             f"Zitat (Waite): {card['meaning']}",
             f"Übersetzung: {text['translation']}", f"Erklärung im Bericht: {text['for_you']}",
         ))
     return _lines(
         "Dienst: Tarot (A. E. Waite, The Pictorial Key to the Tarot)",
         f"Frage an die Karten: {reading['question']}", "\n\n".join(cards),
-        "Zusammenfassung: " + result["summary"], *result["key_points"],
+        "Zusammenfassung: " + result["summary"], *result.get("key_points", []),
     )
 
 

@@ -45,7 +45,7 @@
   "teaser_loading": "Relating it to your question…",
   "teaser_unavailable": "The explanation did not work just now. The quote is above; the full report is not affected.",
   "buy_title": "The full report",
-  "buy_text": "All ten cards: the quote, how it relates to your question, a summary and a PDF.",
+  "buy_text": "All ten cards: in plain words what they say about your question, and in the appendix the quotes from the book. On the page and as a PDF.",
   "price_line": "One payment of {price} €, no subscription.",
   "email_label": "Your email",
   "email_hint": "We send the link to your report there.",
@@ -60,7 +60,7 @@
   "translation_title": "In plain words",
   "for_you_title": "For your question",
   "btn_pdf": "Download PDF",
-  "pdf_about": "Source of the meanings: A. E. Waite, “The Pictorial Key to the Tarot” (1911), cards drawn by Pamela Colman Smith (1909). The quotes are word for word from the book and belong to the cards you shuffled and drew yourself. The explanations and their relation to your question were written by an AI. The reading is for entertainment and self-reflection; it is not a prediction and does not replace medical, legal or financial advice.",
+  "pdf_about": "Source of the meanings: A. E. Waite, “The Pictorial Key to the Tarot” (1911), cards drawn by Pamela Colman Smith (1909). The quotes in the appendix are word for word from the book and belong to the cards you shuffled and drew yourself. The texts at the front and the explanations were written by an AI. The reading is for entertainment and self-reflection; it is not a prediction and does not replace medical, legal or financial advice.",
   "cabinet_title": "My reports",
   "cabinet_empty": "No reports yet.",
   "login_title": "Sign in with an email link",
@@ -223,7 +223,7 @@
   "num_omitted_note": "[…] A passage about death, illness or injury is left out here.",
   "ref_numbers": "Cheiro's Book of Numbers, p. {pages}",
   "num_about": "The numbers are worked out with the table of letters and the rules in Cheiro's Book of Numbers (London, Herbert Jenkins). The quotations are word for word from that book; passages about death, illness and injury are left out. The explanations were written by AI. The book speaks in the language of its time. The report is for entertainment and reflection; it is not a prediction and no substitute for medical, legal or financial advice.",
-  "num_buy_text": "What the book says about your name number, your compound numbers, the “lucky” days and how your two numbers go together, each with an explanation. On the page and as a PDF.",
+  "num_buy_text": "The reading in plain words by areas of life, and in the appendix everything the book says about your numbers, explained. On the page and as a PDF.",
   "num_teaser_loading": "Opening the book…",
   "num_teaser_unavailable": "The explanation did not work just now. The quotation and numbers are above; the full report is not affected.",
   "num_generating_text": "We are writing your report. This usually takes about a minute; the page updates itself.",
@@ -355,5 +355,9 @@
   "periods_how": "Each coloured bar is the period of one planet. The upper scale shows your whole life, the lower one the current major period in its parts.",
   "you_are_here": "you are here",
   "explanation_title": "Explanation",
-  "jyotish_source_note": "The plain-language reading comes first; an AI wrote it from two old books, and “Something to try” is its own suggestion. What the books say word for word, with all their reservations, is in the appendix."
+  "jyotish_source_note": "The plain-language reading comes first; an AI wrote it from two old books, and “Something to try” is its own suggestion. What the books say word for word, with all their reservations, is in the appendix.",
+  "tarot_source_note": "The front gives the spread in plain words; an AI wrote it from Waite's meanings, and “What you can try” is its own suggestion. What the book says word for word about each card is in the appendix.",
+  "tarot_spread_how": "The numbers show the places of the Celtic cross. Card 2 lies across card 1. A picture standing upside down means the card was drawn reversed.",
+  "numerology_source_note": "The front gives the reading in plain words; an AI wrote it from one old book, and “What you can try” is its own suggestion. What the book says word for word is in the appendix.",
+  "num_how": "By the table in the book every letter of the name has a value from 1 to 8. The values of each word are added and reduced to one digit; the digits of all words give the name number. The birth number comes from the day of the month alone."
 }

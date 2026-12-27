@@ -96,12 +96,13 @@ def insert_after_first_table(html: str, fragment: str) -> str:
 
 
 def _render(template_name: str, output_path: str, text: str, **context) -> str:
-    """text — etwas vom Berichtstext, daran hängt die Sprache der festen Zeilen."""
+    """text — etwas vom Berichtstext, daran hängt die Sprache der festen Zeilen.
+    Kennt der Aufrufer die Sprache, übergibt er die Zeilen selbst (fixed)."""
     template = env.get_template(template_name)
+    context.setdefault("fixed", i18n.texts(language_of(text)))
     html_content = template.render(
         report_date=date.today().strftime("%d.%m.%Y"),
         stars_svg=Markup(chart_svg.starfield_svg()),
-        fixed=i18n.texts(language_of(text)),
         **context,
     )
     HTML(string=html_content, base_url=TEMPLATE_DIR).write_pdf(output_path)
@@ -210,6 +211,7 @@ def generate_jyotish_book_pdf(
         positions=positions,
         book=book,
         labels=labels,
+        fixed=labels,
         timeline=Markup(timeline),
     )
 
@@ -222,13 +224,14 @@ def generate_numerology_pdf(output_path: str, meta: dict, book: dict, labels: di
     return _render(
         "numerology_book_report.html",
         output_path,
-        " ".join(book["summary"]),
+        "",
         method_label="Cheiro's Book of Numbers",
         title=book["title"],
         birth_data=meta,
         chart_svg=None,
         book=book,
         labels=labels,
+        fixed=labels,
     )
 
 
@@ -248,10 +251,10 @@ def generate_tarot_report_pdf(output_path: str, question: str, spread: list, rea
         question=question,
         birth_data={"date": today.strftime("%d.%m.%Y")},
         cards=[{**card, "text": text} for card, text in zip(spread, reading["cards"])],
+        chapters=tarot.CHAPTERS,
         labels=reading["labels"],
         summary=_paragraphs(reading["summary"]),
-        overview=_paragraphs(reading.get("overview")),
-        key_points=reading["key_points"],
+        overview=tarot.overview_parts(reading),
         about=about,
         source_line=tarot.SOURCE_LINE,
     )

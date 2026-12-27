@@ -114,34 +114,64 @@ def test_numbers_the_book_refers_elsewhere_or_does_not_reach():
     assert _block(long, "compound_60")["quotes"] == []
 
 
-@pytest.mark.parametrize("broken", [False, True])
-def test_report_must_cover_every_block(tmp_path, monkeypatch, broken):
+BLOCKS = [{"id": name, "facts": "F", "quotes": [{"source": "S", "text": "T"}]} for name in ("birth", "luck", "accord")]
+TEXTS = {"sections": [{"id": b["id"], "translation": f"Stelle {b['id']}", "for_you": "F"} for b in BLOCKS]}
+FRONT = {
+    "title": "Titel", "lucky": "Dienstag, der 1. und die Farbe Blau.",
+    "overview": {"strengths": "S", "attention": "A", "try": "T"},
+    "themes": [{"id": "relations", "text": "Nähe", "sources": ["luck"]},
+               {"id": "character", "text": "Wesen", "sources": ["birth", "accord", "erfunden"]}],
+}
+
+
+def _model(tmp_path, monkeypatch, *answers):
+    """Antworten in der Reihenfolge der Aufrufe: erst die Buchtexte, dann der vordere Teil."""
     monkeypatch.setattr(Config, "DATABASE_PATH", str(tmp_path / "bot.db"))
     init_db()
-    blocks = [{"id": "birth", "facts": "F", "quotes": [{"source": "S", "text": "T"}]},
-              {"id": "luck", "facts": "F", "quotes": [{"source": "S", "text": "T"}]}]
-    sections = [{"id": b["id"], "translation": "T", "for_you": "F"} for b in blocks[: 1 if broken else 2]]
-    answer = {"title": "Titel", "sections": sections, "summary": "S", "key_points": ["A"]}
-    asked = {}
+    asked = []
 
     def create(**kwargs):
-        asked.update(kwargs)
-        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=answer)], stop_reason="tool_use")
+        asked.append(kwargs)
+        return SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=answers[len(asked) - 1])],
+                               stop_reason="tool_use")
 
     monkeypatch.setattr(claude_service, "client", SimpleNamespace(messages=SimpleNamespace(create=create)))
-    if broken:
-        with pytest.raises(ValueError):
-            claude_service.generate_numerology_report({"language": "Russisch"}, blocks)
-        return
-    result = claude_service.generate_numerology_report({"language": "Russisch"}, blocks)
-    assert set(result["texts"]) == {"birth", "luck"}
-    assert "Cheiro's Book of Numbers" in json.dumps(asked["system"])
-    tool = asked["tools"][0]
-    assert tool["name"] == "write_report"
-    # sonst kommt die Liste der Abschnitte gelegentlich als Zeichenkette an
-    schema = tool["input_schema"]
-    assert tool["strict"] and schema["additionalProperties"] is False
-    assert schema["properties"]["sections"]["items"]["additionalProperties"] is False
+    return asked
+
+
+def test_report_has_a_warm_front_and_keeps_the_book_at_the_back(tmp_path, monkeypatch):
+    asked = _model(tmp_path, monkeypatch, TEXTS, FRONT)
+    result = claude_service.generate_numerology_report({"language": "Russisch"}, BLOCKS)
+    assert [t["id"] for t in result["themes"]] == ["character", "relations"]      # feste Reihenfolge
+    assert result["themes"][0]["sources"] == ["birth"] and not result["themes"][1]["sources"]
+    assert result["lucky"].startswith("Dienstag")           # Kalendertage sind dort erlaubt
+    assert set(result["texts"]) == {"birth", "luck", "accord"} and len(asked) == 2
+    assert "Cheiro's Book of Numbers" in json.dumps(asked[0]["system"])
+    assert "Stelle birth" in asked[1]["messages"][0]["content"]
+    for call in asked:
+        schema = call["tools"][0]["input_schema"]
+        # sonst kommt die Liste der Abschnitte gelegentlich als Zeichenkette an
+        assert call["tools"][0]["strict"] and schema["additionalProperties"] is False
+        assert set(schema["required"]) == set(schema["properties"])
+
+
+@pytest.mark.parametrize("wrong", ["Ваше число 6 сильное.", "Так пишет книга.", "Впереди катастрофа."])
+def test_front_that_names_numbers_or_the_book_is_asked_again(tmp_path, monkeypatch, wrong):
+    leaking = {**FRONT, "overview": {**FRONT["overview"], "attention": wrong}}
+    asked = _model(tmp_path, monkeypatch, TEXTS, leaking, FRONT)
+    result = claude_service.generate_numerology_report({"language": "Russisch"}, BLOCKS)
+    assert result["overview"]["attention"] == "A" and len(asked) == 3
+
+
+@pytest.mark.parametrize("texts, front", [
+    ({"sections": TEXTS["sections"][:2]}, FRONT),
+    (TEXTS, {k: v for k, v in FRONT.items() if k != "themes"}),
+    (TEXTS, {**FRONT, "overview": {"strengths": "S"}}),
+])
+def test_report_must_be_complete(tmp_path, monkeypatch, texts, front):
+    _model(tmp_path, monkeypatch, texts, front, front)
+    with pytest.raises(ValueError):
+        claude_service.generate_numerology_report({"language": "Russisch"}, BLOCKS)
 
 
 def test_running_head_keeps_the_apostrophe():

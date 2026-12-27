@@ -412,7 +412,8 @@ def reading(lang, reading_id):
     return render_template(
         "reading.html", reading=item, cards=_cards(item, lang), result=result,
         price=_price(lang), sales_open=service.sales_open(), deal=request.args.get("deal") == "1",
-        error=request.args.get("error", ""), about=i18n.t(item["lang"], "pdf_about"), **extra,
+        error=request.args.get("error", ""), about=i18n.t(item["lang"], "pdf_about"),
+        overview=tarot.overview_parts(result) if result else [], chapters=tarot.CHAPTERS, **extra,
     )
 
 

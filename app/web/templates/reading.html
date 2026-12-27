@@ -29,7 +29,45 @@
   </ol>
 </section>
 
-{% if result %}
+{% if result and result.cards[0].front %}
+  <section class="paper book-page">
+    <p><a class="button" href="{{ url_for('web.pdf', lang=lang, reading_id=reading.id) }}">{{ t('btn_pdf') }}</a></p>
+    <p class="muted">{{ about }}</p>
+    <h2>{{ t('overview_title') }}</h2>
+    {% for part in overview %}
+      <h3>{{ part.heading }}</h3>
+      {% for paragraph in part.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+    {% endfor %}
+    {% for key, numbers in chapters %}
+      <h2>{{ result.labels[key] }}</h2>
+      {% for number in numbers %}
+      {% set card = cards[number - 1] %}
+      {% set text = result.cards[number - 1] %}
+      <figure>
+        <img {% if card.reversed %}class="reversed"{% endif %} src="{{ url_for('web.card_image', card_id=card.card_id) }}" alt="" width="180" loading="lazy">
+        <figcaption>
+          <h3>{{ card.number }}. {{ text.position_name }}</h3>
+          <p>{{ text.front }}</p>
+          <p class="muted">{{ result.labels.source }}: {{ text.card_name }}{% if card.reversed %} ({{ result.labels.reversed }}){% endif %}</p>
+        </figcaption>
+      </figure>
+      {% endfor %}
+    {% endfor %}
+    <h2>{{ result.labels.summary }}</h2>
+    {% for paragraph in result.summary.split('\n') if paragraph.strip() %}<p>{{ paragraph }}</p>{% endfor %}
+
+    <h2>{{ t('appendix_title') }}</h2>
+    {% for card in cards %}
+      {% set text = result.cards[loop.index0] %}
+      <h3>{{ card.number }}. {{ text.position_name }}: {{ text.card_name }}{% if card.reversed %} ({{ result.labels.reversed }}){% endif %}</h3>
+      <p class="muted">{{ text.position_meaning }}</p>
+      <blockquote lang="en">{{ card.meaning }}</blockquote>
+      <p>{{ text.translation }}</p>
+      <p><strong>{{ result.labels.explanation }}.</strong> {{ text.for_you }}</p>
+    {% endfor %}
+  </section>
+
+{% elif result %}
   <section class="paper book-page">
     <p><a class="button" href="{{ url_for('web.pdf', lang=lang, reading_id=reading.id) }}">{{ t('btn_pdf') }}</a></p>
     <p class="muted">{{ about }}</p>

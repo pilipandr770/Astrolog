@@ -127,6 +127,10 @@ def make_report(reading: dict, language: str, path: str) -> dict:
     return result
 
 
+def _paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in (text or "").split("\n") if p.strip()]
+
+
 def present(result: dict, lang: str) -> dict:
     """Rechnung und Abschnitte in der Sprache der Seite; result mit "model" ist der bezahlte Bericht."""
     t = lambda key: i18n.t(lang, key)                                        # noqa: E731
@@ -150,6 +154,13 @@ def present(result: dict, lang: str) -> dict:
         full = t("num_calc_full").format(steps=f"{addends} = {calc['compound']}"
                                          + (f", {steps(calc['compound'])}" if calc["compound"] > 9 else ""))
     compounds = [str(b["number"]) for b in result["blocks"] if b["kind"] == "compound" and b["quotes"]]
+    headings = {section["id"]: section["heading"] for section in sections}
+    overview = model.get("overview") or ""
+    if isinstance(overview, dict):
+        overview = [{"heading": t(f"overview_{part}"), "paragraphs": _paragraphs(overview[part])}
+                    for part in ("strengths", "attention", "try") if overview.get(part)]
+    else:       # Berichte von vor der Gliederung nach Lebensbereichen
+        overview = [{"heading": "", "paragraphs": _paragraphs(overview)}] if overview else []
     return {
         "title": model.get("title", ""),
         "sections": sections,
@@ -159,8 +170,15 @@ def present(result: dict, lang: str) -> dict:
         "calc_birth": t("num_calc_birth").format(day=calc["birth_day"], steps=steps(calc["birth_day"])),
         "calc_full": full,
         "compounds": ", ".join(compounds),
-        "overview": [p.strip() for p in model.get("overview", "").split("\n") if p.strip()],
-        "summary": [p.strip() for p in model.get("summary", "").split("\n") if p.strip()],
+        "overview": overview,
+        "themes": [
+            {"id": theme["id"], "heading": t(f"theme_{theme['id']}"), "paragraphs": _paragraphs(theme["text"]),
+             "sources": " · ".join(headings[s] for s in theme["sources"] if s in headings)}
+            for theme in model.get("themes", [])
+        ],
+        "lucky": _paragraphs(model.get("lucky", "")),
+        # nur ältere Berichte
+        "summary": _paragraphs(model.get("summary", "")),
         "key_points": model.get("key_points", []),
     }
 

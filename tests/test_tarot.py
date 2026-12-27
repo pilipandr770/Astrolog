@@ -38,17 +38,37 @@ def db(tmp_path, monkeypatch):
 
 
 def _fake_reading(spread):
+    """So kommt die fertige Legung aus generate_tarot_reading."""
     return {
         "title": "Deine Legung",
         "labels": {k: k for k in claude_service._LABELS},
+        "overview": {"strengths": "Stark.", "attention": "Acht geben.", "try": "Probier es."},
         "cards": [
             {"position_name": f"P{c['number']}", "position_meaning": "M", "card_name": c["name"],
-             "translation": "T", "for_you": "F <b>"}
+             "translation": "T", "for_you": "F <b>", "front": f"Warm {c['number']}."}
             for c in spread
         ],
         "summary": "Erster Absatz.\nZweiter Absatz.",
-        "key_points": ["Eins", "Zwei", "Drei"],
     }
+
+
+def _fake_answers(spread):
+    """Die beiden Antworten des Modells: Anhang, dann vorderer Teil."""
+    back = _fake_reading(spread)
+    back = {"labels": back["labels"],
+            "cards": [{k: v for k, v in c.items() if k != "front"} for c in back["cards"]]}
+    front = {
+        "title": "Deine Legung", "overview": {"strengths": "S", "attention": "A", "try": "T"},
+        "cards": [{"number": c["number"], "text": f"Warm {c['number']}."} for c in spread],
+        "summary": "Alles zusammen.",
+    }
+    return back, front
+
+
+def _answering(*inputs):
+    replies = [SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=i)], stop_reason="tool_use")
+               for i in inputs]
+    return patch.object(claude_service.client.messages, "create", side_effect=replies)
 
 
 def test_book_data_is_complete():
@@ -199,13 +219,40 @@ def test_incomplete_reading_is_rejected(db):
 
 def test_number_and_reversed_marker_are_not_printed_twice(db):
     spread = tarot.spread(tarot.shuffle_deck()[:10])
-    reading = _fake_reading(spread)
-    reading["cards"][0].update(position_name="1. Was dich umgibt", card_name="Der Magier (umgekehrt)")
-    reply = SimpleNamespace(content=[SimpleNamespace(type="tool_use", input=reading)], stop_reason="tool_use")
-    with patch.object(claude_service.client.messages, "create", return_value=reply):
+    back, front = _fake_answers(spread)
+    back["cards"][0].update(position_name="1. Was dich umgibt", card_name="Der Magier (umgekehrt)")
+    with _answering(back, front):
         result = claude_service.generate_tarot_reading({}, "Frage?", spread)
     assert result["cards"][0]["position_name"] == "Was dich umgibt"
     assert result["cards"][0]["card_name"] == "Der Magier"
+
+
+def test_the_front_is_written_from_the_translations_and_put_on_each_card(db):
+    spread = tarot.spread(tarot.shuffle_deck()[:10])
+    with _answering(*_fake_answers(spread)) as create:
+        result = claude_service.generate_tarot_reading({}, "Frage?", spread)
+    assert [c["front"] for c in result["cards"]] == [f"Warm {n}." for n in range(1, 11)]
+    assert result["cards"][0]["translation"] == "T" and result["overview"]["try"] == "T"
+    front = create.call_args_list[1].kwargs
+    assert "Frage?" in front["messages"][0]["content"] and "Abschnitt 10" in front["messages"][0]["content"]
+    assert front["tools"][0]["name"] == "write_front" and front["tools"][0]["strict"]
+
+
+@pytest.mark.parametrize("wrong", ["Диана, эта карта зовёт вас.", "Уэйт пишет так.", "Впереди разорение."])
+def test_front_that_talks_about_cards_is_asked_again(db, wrong):
+    spread = tarot.spread(tarot.shuffle_deck()[:10])
+    back, front = _fake_answers(spread)
+    with _answering(back, {**front, "summary": wrong}, front) as create:
+        result = claude_service.generate_tarot_reading({}, "Frage?", spread)
+    assert result["summary"] == "Alles zusammen." and create.call_count == 3
+
+
+def test_a_front_without_all_ten_cards_is_rejected(db):
+    spread = tarot.spread(tarot.shuffle_deck()[:10])
+    back, front = _fake_answers(spread)
+    short = {**front, "cards": front["cards"][:9]}
+    with _answering(back, short, short), pytest.raises(ValueError):
+        claude_service.generate_tarot_reading({}, "Frage?", spread)
 
 
 @pytest.mark.parametrize("payment_status, status, expected", [

@@ -193,3 +193,60 @@ def test_gift_puts_cover_and_greeting_before_the_report(tmp_path, greeting, extr
     assert len(gift.pages) == len(PdfReader(report).pages) + extra_pages
     cover = gift.pages[0].extract_text()
     assert "<b>" in cover and "рождения" in cover       # Kundeneingaben bleiben Text
+
+
+@pytest.mark.parametrize("lang, language", [("ru", "Russisch"), ("de", "Deutsch")])
+def test_numerology_report_and_its_gift_edition(tmp_path, monkeypatch, lang, language):
+    """Ganzer Weg mit echtem WeasyPrint; im Geschenk entfällt das zweite Deckblatt."""
+    import json
+
+    from app.services import claude_service
+    from app.web import i18n, numerology
+
+    def report(birth_data, blocks):
+        return {
+            "title": "Titel",
+            "overview": {"strengths": "Stärke.", "attention": "Achtung.", "try": "Versuch."},
+            "themes": [{"id": "work", "text": "Arbeit warm.", "sources": ["birth"]}],
+            "lucky": "Montag.",
+            "texts": {b["id"]: {"translation": "Wortlaut.\nZweiter.", "for_you": "Erklärt."} for b in blocks},
+        }
+
+    monkeypatch.setattr(claude_service, "generate_numerology_report", report)
+    reading = {"lang": lang, "data": json.dumps({"name": "Anna Berg", "birth_date": "1990-05-15"})}
+    path = str(tmp_path / "numbers.pdf")
+    numerology.make_report(reading, language, path)
+
+    pages = PdfReader(path).pages
+    text = "".join(page.extract_text() for page in pages)
+    for expected in ("Arbeit warm.", "Montag.", "Wortlaut.", i18n.t(lang, "theme_work")):
+        assert expected in text
+    gift = PdfReader(io.BytesIO(pdf_generator.gift_pdf(path, lang, "numerology", "Оля", "self", "", "")))
+    assert len(gift.pages) == len(pages)        # ein Deckblatt dazu, eines weg
+    assert i18n.t(lang, "overview_title") in gift.pages[1].extract_text()
+
+
+def test_tarot_report_and_its_gift_edition(tmp_path):
+    from app.services import claude_service, tarot
+
+    spread = tarot.spread([[card_id, i % 2 == 1] for i, card_id in enumerate(tarot.card_ids()[:10])])
+    reading = {
+        "title": "Ваш расклад", "labels": {key: f"Метка {key}" for key in claude_service._LABELS},
+        "overview": {"strengths": "Сила.", "attention": "Внимание.", "try": "Попробуйте."},
+        "cards": [{"position_name": f"Место {c['number']}", "position_meaning": "Смысл.", "card_name": "Карта",
+                   "front": "Тёплый текст. " * 20, "translation": "Перевод.\nВторой.", "for_you": "Пояснение. " * 12}
+                  for c in spread],
+        "summary": "Итог.\nЕщё.",
+    }
+    path = str(tmp_path / "tarot.pdf")
+    pdf_generator.generate_tarot_report_pdf(path, "Что с работой?", spread, reading, "О книге.")
+
+    pages = PdfReader(path).pages
+    text = "".join(page.extract_text() for page in pages)
+    for expected in ("Сила.", "Метка spread", "Метка outcome", "Тёплый текст.", "Перевод.", "кельтский крест"):
+        assert expected in text
+    gift = PdfReader(io.BytesIO(pdf_generator.gift_pdf(path, "ru", "tarot", "Оля", "self", "", "")))
+    assert len(gift.pages) == len(pages)
+    assert "Сила." in gift.pages[1].extract_text()
+    # Kreuz und Legende passen auf eine Seite
+    assert "кельтский крест" in pages[2].extract_text() and "Место 10" in pages[2].extract_text()

@@ -397,9 +397,9 @@ def _generate_and_send_jyotish(phone: str, state: dict) -> bool:
 # Fester Text (kein Modelltext), geht übersetzt auf die erste Seite der Legung
 TAROT_ABOUT = (
     "Quelle der Deutungen: A. E. Waite, „The Pictorial Key to the Tarot“ (1911), "
-    "Karten gezeichnet von Pamela Colman Smith (1909). Die englischen Zitate stehen wörtlich so "
-    "im Buch, zugeordnet zu den Karten, die du selbst gemischt und gezogen hast. Übersetzung und "
-    "Bezug zu deiner Frage hat eine KI geschrieben. Die Legung dient der Unterhaltung und "
+    "Karten gezeichnet von Pamela Colman Smith (1909). Die englischen Zitate im Anhang stehen wörtlich "
+    "so im Buch, zugeordnet zu den Karten, die du selbst gemischt und gezogen hast. Die Deutung im "
+    "ersten Teil, die Übersetzung und die Erklärungen hat eine KI geschrieben. Die Legung dient der Unterhaltung und "
     "Selbstreflexion, sie ist keine Vorhersage und ersetzt keine medizinische, rechtliche oder "
     "finanzielle Beratung."
 )
@@ -408,14 +408,14 @@ TAROT_ABOUT = (
 def _tarot_text(question: str, spread: list, reading: dict) -> str:
     """Die Legung als Text — Grundlage für Rückfragen (dritte Rolle)."""
     parts = [f"# {reading['title']}", f"Frage: {question}"]
+    parts += [f"{part['heading']}: {' '.join(part['paragraphs'])}" for part in tarot.overview_parts(reading)]
     for card, text in zip(spread, reading["cards"]):
         turned = " (umgekehrt)" if card["reversed"] else ""
         parts.append(
             f"## {card['number']}. {text['position_name']}: {text['card_name']}{turned}\n"
-            f"Buch ({card['name']}): {card['meaning']}\n{text['translation']}\n{text['for_you']}"
+            f"{text['front']}\nBuch ({card['name']}): {card['meaning']}\n{text['translation']}\n{text['for_you']}"
         )
     parts.append(reading["summary"])
-    parts.append("\n".join(f"- {point}" for point in reading["key_points"]))
     return "\n\n".join(parts)
 
 

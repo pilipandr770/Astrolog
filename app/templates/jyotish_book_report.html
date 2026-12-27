@@ -4,37 +4,17 @@
 {% block head_meta %}<meta name="keywords" content="cover-optional">{% endblock %}
 
 {% block extra_css %}
-    /* Wird oft auf dem Telefon gelesen: größere Schrift, nichts Blasses im Kleinen */
-    body { font-size: 13pt; }
+    {% include "_book_styles.css" %}
     .cover .wheel { margin: 16mm auto 0 auto; width: 100mm; }
     .cover .wheel svg { width: 100mm; height: 100mm; }
-    /* Blocksatz reißt bei kurzen Zitaten große Lücken */
-    .interpretation p { text-align: left; }
-    .interpretation h2, .interpretation h3 { page-break-after: avoid; }
-    .card { page-break-inside: avoid; background: #f6efdf; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 10pt 14pt; margin: 0 0 12pt 0; }
-    .card h3 { margin: 0 0 4pt 0; font-size: 14pt; }
-    .card p { font-size: 14pt; line-height: 1.55; margin: 0; }
-    .overview .note { font-size: 11pt; color: #6f6250; }
-    .theme { page-break-inside: avoid; }
-    .source { font-size: 10.5pt; color: #7a6b52; margin-top: 2pt; }
     .when { font-size: 11.5pt; color: #6f6250; margin: 0 0 4pt 0; }
-    .page { page-break-before: always; }
     /* Karte, Lesehilfe und Tabelle gehören auf eine Seite */
     .chart-light { width: 88mm; margin: 2mm auto 6pt auto; }
     .chart-light svg { width: 88mm; height: 88mm; }
-    .born { text-align: center; color: #6f6250; font-size: 11.5pt; }
     table.positions td, table.positions th { font-size: 11.5pt; padding: 2pt 7pt; }
     table.positions td.glyph { font-family: 'DejaVu Sans', sans-serif; text-align: center; }
     figure.timeline { margin: 10pt 0; page-break-inside: avoid; }
     figure.timeline svg { width: 100%; }
-    .entry-head { page-break-inside: avoid; }
-    .about { background: #f3e9d2; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 7pt 12pt; font-size: 11pt; }
-    .about p { margin: 0 0 3pt 0; }
-    .facts { color: #6f6250; font-size: 11pt; margin: 0 0 4pt 0; }
-    .quote { color: #6f6250; border-left: 2pt solid #c9a24a; padding-left: 8pt; margin: 4pt 0 6pt 0; font-size: 10.5pt; }
-    .quote p { margin: 0; }
-    .quote .ref { font-size: 9.5pt; color: #8a6f3e; }
-    .comment { font-size: 11.5pt; }
     table.periods tr.current td { background: #efe0b8; }
 {% endblock %}
 

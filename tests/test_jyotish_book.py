@@ -223,6 +223,7 @@ def test_front_drops_an_empty_area_and_is_asked_again_when_a_part_is_missing(mon
 
     monkeypatch.setattr(claude_service.client.messages, "create", create)
     monkeypatch.setattr(claude_service.settings, "get_setting", lambda *a, **k: "")
-    front = claude_service._front({}, [{"id": "Sun", "facts": "f"}], {"Sun": {"translation": "t"}}, [])
+    front = claude_service._front(claude_service._FRONT_RULES, claude_service.JYOTISH_FRONT_TOOL,
+                                  claude_service._jyotish_front_check, lambda front: [], {}, "Abschnitt Sun")
     assert front["now"] == "N"
     assert [theme["id"] for theme in front["themes"]] == ["work"]

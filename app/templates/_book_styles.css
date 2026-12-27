@@ -1,0 +1,22 @@
+    /* Gemeinsam für die Berichte mit Buchanhang (Jyotish, Zahlen, Tarot).
+       Wird oft auf dem Telefon gelesen: größere Schrift, nichts Blasses im Kleinen */
+    body { font-size: 13pt; }
+    /* Blocksatz reißt bei kurzen Zitaten große Lücken */
+    .interpretation p { text-align: left; }
+    .interpretation h2, .interpretation h3 { page-break-after: avoid; }
+    .card { page-break-inside: avoid; background: #f6efdf; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 10pt 14pt; margin: 0 0 12pt 0; }
+    .card h3 { margin: 0 0 4pt 0; font-size: 14pt; }
+    .card p { font-size: 14pt; line-height: 1.55; margin: 0; }
+    .overview .note { font-size: 11pt; color: #6f6250; }
+    .theme { page-break-inside: avoid; }
+    .source { font-size: 10.5pt; color: #7a6b52; margin-top: 2pt; }
+    .page { page-break-before: always; }
+    .born { text-align: center; color: #6f6250; font-size: 11.5pt; }
+    .entry-head { page-break-inside: avoid; }
+    .about { background: #f3e9d2; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 7pt 12pt; font-size: 11pt; }
+    .about p { margin: 0 0 3pt 0; }
+    .facts { color: #6f6250; font-size: 11pt; margin: 0 0 4pt 0; }
+    .quote { color: #6f6250; border-left: 2pt solid #c9a24a; padding-left: 8pt; margin: 4pt 0 6pt 0; font-size: 10.5pt; }
+    .quote p { margin: 0; }
+    .quote .ref { font-size: 9.5pt; color: #8a6f3e; }
+    .comment { font-size: 11.5pt; }

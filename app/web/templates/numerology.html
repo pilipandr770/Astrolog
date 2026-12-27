@@ -51,24 +51,40 @@
   <section class="paper report">
     {% if book.overview %}
       <h2>{{ t('overview_title') }}</h2>
-      {% for paragraph in book.overview %}<p>{{ paragraph }}</p>{% endfor %}
+      {% for part in book.overview %}
+        {% if part.heading %}<h3>{{ part.heading }}</h3>{% endif %}
+        {% for paragraph in part.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+      {% endfor %}
     {% endif %}
+    {% for theme in book.themes %}
+      <h2>{{ theme.heading }}</h2>
+      {% for paragraph in theme.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+      {% if theme.sources %}<p class="muted">{{ t('theme_source') }}: {{ theme.sources }}</p>{% endif %}
+    {% endfor %}
+    {% if book.lucky %}
+      <h2>{{ t('num_luck_heading') }}</h2>
+      {% for paragraph in book.lucky %}<p>{{ paragraph }}</p>{% endfor %}
+      <p class="muted">{{ t('num_fact_luck') }}</p>
+    {% endif %}
+    {% if book.themes %}<h2>{{ t('appendix_title') }}</h2>{% endif %}
     {% for section in book.sections %}
-      <h2>{{ section.heading }}</h2>
+      {% if book.themes %}<h3>{{ section.heading }}</h3>{% else %}<h2>{{ section.heading }}</h2>{% endif %}
       {% for line in section.facts %}<p>{{ line }}</p>{% endfor %}
       {{ quotes(section.quotes) }}
       {% if section.note %}<p class="muted">{{ section.note }}</p>{% endif %}
       {% if section.translation %}
         <h4>{{ t('translation_title') }}</h4>
         <p class="lines">{{ section.translation }}</p>
-        <h4>{{ t('meaning_title') }}</h4>
+        <h4>{{ t('explanation_title') }}</h4>
         <p>{{ section.for_you }}</p>
       {% endif %}
     {% endfor %}
 
+    {% if book.summary %}
     <h2>{{ t('summary_title') }}</h2>
     {% for paragraph in book.summary %}<p>{{ paragraph }}</p>{% endfor %}
     <ul>{% for point in book.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+    {% endif %}
   </section>
 
 {% elif reading.status in ('paid', 'generating', 'failed') %}

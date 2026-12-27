@@ -12,7 +12,7 @@ import pytest
 from app.config import Config
 from app.db import init_db
 from app.services import claude_service, geocoding, pdf_generator, stripe_service, tarot
-from app.web import create_web_app, horoscope, i18n, mail, service, store
+from app.web import consult, create_web_app, horoscope, i18n, mail, service, store
 
 QUESTION = "Worauf sollte ich bei der Arbeit achten?"
 
@@ -35,10 +35,11 @@ def site(tmp_path, monkeypatch):
         if fakes.broken:
             raise ValueError("unvollständig")
         return {
-            "title": "Titel", "labels": {"reversed": "umgekehrt"},
-            "cards": [{"position_name": "P", "position_meaning": "M", "card_name": c["name"],
+            "title": "Titel", "labels": {key: f"L-{key}" for key in claude_service._LABELS},
+            "overview": {"strengths": "Stark.", "attention": "Achtsam.", "try": "Probier es."},
+            "cards": [{"position_name": "P", "position_meaning": "M", "card_name": c["name"], "front": "Warm.",
                        "translation": "T", "for_you": "<script>x</script>"} for c in spread],
-            "summary": "Eins.\nZwei.", "key_points": ["A"],
+            "summary": "Eins.\nZwei.",
         }
 
     def pdf(path, *args):
@@ -224,6 +225,10 @@ def test_purchase_report_pdf_and_mail(site):
     assert cards[0]["card_name"] == i18n.card_name(first["card_id"], "ru")
     page = _get(client, f"/ru/reading/{reading_id}").get_data(as_text=True)
     assert "&lt;script&gt;" in page and "<script>x</script>" not in page
+    # vorn warm nach Kapiteln, das Buch im Anhang
+    assert page.index("L-strengths") < page.index("L-outcome") < page.index(i18n.t("ru", "appendix_title"))
+    context = consult.context(store.get_reading(reading_id))
+    assert "Warm." in context and "Stark." in context and "Zitat (Waite)" in context
     assert _get(client, f"/ru/reading/{reading_id}/pdf").data.startswith(b"%PDF")
     (to, _subject, body), = site.mails
     assert to == "kunde@example.org" and "https://astro.example/ru/login/" in body
@@ -672,7 +677,10 @@ def numbers_site(site, monkeypatch):
             raise ValueError("unvollständig")
         site.prompts.append((birth_data, blocks))
         return {
-            "title": "Ein Name, ein Buch", "summary": "Eins.\nZwei.", "key_points": ["A"],
+            "title": "Ein Name, ein Buch",
+            "overview": {"strengths": "Stark.", "attention": "Achtsam.", "try": "Probier es."},
+            "themes": [{"id": "work", "text": "Beruflich warm.", "sources": ["birth"]}],
+            "lucky": "Montag und Grün.",
             "texts": {b["id"]: {"translation": f"Übersetzt {b['id']}", "for_you": "<script>x</script>"} for b in blocks},
         }
 
@@ -749,6 +757,10 @@ def test_numbers_purchase_report_pdf_cabinet_and_export(numbers_site):
 
     page = _get(client, f"/de/reading/{reading_id}").get_data(as_text=True)
     assert "Ein Name, ein Buch" in page and "Übersetzt compound_18" in page
+    assert page.index("Beruflich warm.") < page.index("Montag und Grün.") < page.index("Übersetzt compound_18")
+    assert f"{i18n.t('de', 'theme_source')}: {i18n.t('de', 'num_birth_heading').format(number=2)}" in page
+    context = consult.context(store.get_reading(reading_id))
+    assert "Beruflich warm." in context and "Montag und Grün." in context and "Lloyd" not in context
     # Zitate und Fundstellen kommen aus dem Buch, nicht vom Modell
     assert "Cheiro&#39;s Book of Numbers, S. 81–82" in page and "materialism striving" in page
     assert "drops of blood" not in page and "[…]" in page

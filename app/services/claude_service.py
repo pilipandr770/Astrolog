@@ -976,18 +976,6 @@ Zielsprache, nicht nach dem Deutschen (russisch: «большой период»
 «ваш Марс»).""" + "\n\n" + HOROSCOPE_CARE_RULE
 
 
-_OVERVIEW = (
-    "Das Wichtigste in warmer Alltagssprache, direkt an die Person gerichtet, 90-140 Wörter in "
-    "2 kurzen Absätzen, durch eine Leerzeile getrennt. Diese Seite wird oft als Geschenk gelesen: "
-    "Beginne mit dem, was an ihr stark ist, nenne dann behutsam, was Aufmerksamkeit braucht, und "
-    "ende mit etwas, das sie selbst tun kann. Nur aus den Abschnitten, nichts erfinden und "
-    "Ungünstiges nicht ins Gegenteil drehen. Schreib ohne Namen von Planeten, Häusern, Zeichen, "
-    "Karten, Zahlen oder Büchern und ohne Fachwörter. Übernimm keine harten Wörter der Autoren "
-    "(etwa Angst, Scham, Betrug, Scheitern, Krankheit, Verlust, Feinde; sie stehen weiter hinten "
-    "im Wortlaut), sondern sag in eigenen ruhigen Worten, worauf sie achten kann. Keine Vorhersage."
-)
-
-
 def _jyotish_block_text(block: dict) -> str:
     quotes = "\n".join(f'Zitat ({quote["source"]}): "{quote["text"]}"' for quote in block["quotes"])
     return f"Abschnitt {block['id']}\nZur Karte: {block['facts']}\n{quotes}"
@@ -1037,68 +1025,54 @@ def generate_jyotish_book_teaser(birth_data: dict, blocks: list[dict]) -> str:
     return "".join(b.text for b in response.content if b.type == "text").strip()
 
 
-_BOOK_TOOL = {
-    "name": "write_report",
-    "description": "Den ausformulierten Jyotish-Bericht abgeben.",
-    # Ohne strict kam "sections" schon als Zeichenkette mit kaputtem JSON an
-    # (Anführungszeichen in den Buchzitaten).
-    "strict": True,
-    "input_schema": {
-        "type": "object",
-        "additionalProperties": False,
-        "properties": {
-            "title": {"type": "string", "description": "Titel des Berichts, max. 6 Wörter"},
-            "overview": {"type": "string", "description": _OVERVIEW},
-            "sections": {
-                "type": "array",
-                "description": "Genau ein Eintrag je vorgegebenem Abschnitt, in derselben Reihenfolge",
-                "items": {
-                    "type": "object",
-                    "additionalProperties": False,
-                    "properties": {
-                        "id": {"type": "string", "description": "Die vorgegebene Kennung des Abschnitts, unverändert"},
-                        "translation": {"type": "string", "description": "Getreue Übersetzung aller Zitate des Abschnitts in ihrer Reihenfolge"},
-                        "for_you": {"type": "string", "description": "2-4 Sätze: was diese Stellen für diese Karte bedeuten"},
-                    },
-                    "required": ["id", "translation", "for_you"],
-                },
-            },
-            "summary": {"type": "string", "description": "2-3 kurze Absätze, durch eine Leerzeile getrennt, nur aus den Abschnitten"},
-            "key_points": {
-                "type": "array",
-                "description": "Genau drei kurze Sätze zur jetzigen Lebensphase, nur aus den Abschnitten, keine Ratschläge",
-                "items": {"type": "string"},
-            },
-        },
-        "required": ["title", "overview", "sections", "summary", "key_points"],
-    },
-}
 
-
-# Lebensbereiche im vorderen Teil des Jyotish-Berichts; Überschriften in app/web/texts
+# Lebensbereiche im vorderen Teil (Jyotish und Zahlen); Überschriften in app/web/texts
 JYOTISH_THEMES = ("character", "work", "money", "relations")
 OVERVIEW_PARTS = ("strengths", "attention", "try")
 
-# Hinten (Anhang): Übersetzung und Erklärung je Buchstelle
-JYOTISH_BOOK_TOOL = {
-    **_BOOK_TOOL,
-    "input_schema": {
-        "type": "object", "additionalProperties": False,
-        "properties": {"sections": _BOOK_TOOL["input_schema"]["properties"]["sections"]},
-        "required": ["sections"],
+_BOOK_SECTIONS = {
+    "type": "array",
+    "description": "Genau ein Eintrag je vorgegebenem Abschnitt, in derselben Reihenfolge",
+    "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "id": {"type": "string", "description": "Die vorgegebene Kennung des Abschnitts, unverändert"},
+            "translation": {"type": "string", "description": "Getreue Übersetzung aller Zitate des Abschnitts in ihrer Reihenfolge"},
+            "for_you": {"type": "string", "description": "2-4 Sätze: was diese Stellen für diese Person bedeuten"},
+        },
+        "required": ["id", "translation", "for_you"],
     },
 }
+
+
+def _book_tool(description: str) -> dict:
+    """Hinten (Anhang): Übersetzung und Erklärung je Buchstelle."""
+    return {
+        "name": "write_report",
+        "description": description,
+        # Ohne strict kam "sections" schon als Zeichenkette mit kaputtem JSON an
+        # (Anführungszeichen in den Buchzitaten).
+        "strict": True,
+        "input_schema": {
+            "type": "object", "additionalProperties": False,
+            "properties": {"sections": _BOOK_SECTIONS}, "required": ["sections"],
+        },
+    }
+
+
+JYOTISH_BOOK_TOOL = _book_tool("Den ausformulierten Jyotish-Bericht abgeben.")
 
 # Der vordere Teil wird oft verschenkt. Er entsteht in einem eigenen Aufruf: mit den
 # Regeln für die Buchtreue im selben Auftrag nannte das Modell auch vorn Planeten,
 # Häuser und "das Buch". Alles Strenge und Buchhafte steht hinten im Anhang.
-_FRONT_RULES = """Du schreibst den vorderen Teil eines persönlichen Berichts, der oft verschenkt \
-wird. Du bekommst Abschnitte mit dem, was alte Bücher zur Geburtskarte dieser Person sagen. Daraus \
-machst du einen Text über die Person und ihr Leben — nicht über die Karte und nicht über die Bücher.
-- Warme, einfache Alltagssprache, direkt an die Person. Sätze, die man beim ersten Lesen versteht.
-- Nie vorkommen dürfen: Namen von Planeten, Häusern und Tierkreiszeichen, Sonne und Mond als \
-Himmelskörper, Bücher, Autoren, Übersetzer, "Lesarten", "Deutungen", Fachwörter, Perioden-Namen.
-- Nichts über Sexualität, Körper, Krankheit, Tod oder Kinder. Keine harten Wörter (etwa \
+def _front_rules(intro: str, never: str, special: str = "") -> str:
+    """Gemeinsamer Ton für alle vorderen Teile; intro, never und special je Dienst."""
+    return (
+        intro + "\n"
+        "- Warme, einfache Alltagssprache, direkt an die Person. Sätze, die man beim ersten Lesen versteht.\n"
+        + never + "\n"
+        + """- Nichts über Sexualität, Körper, Krankheit, Tod oder Kinder. Keine harten Wörter (etwa \
 Demütigung, Feinde, grausam, Sünde, Armut, Verlust, Angst, Scheitern).
 - Grundlage sind nur die Abschnitte. Nichts erfinden, auch keine freundlichen Eigenschaften, um \
 einen Bereich schöner zu machen: Steht zu einem Bereich wenig oder nur Ungünstiges da, bleib \
@@ -1112,56 +1086,81 @@ Das Geschlecht der Person ist unbekannt. Deshalb keine Adjektive und Partizipien
 über sie — russisch nicht «быть внимательным», «оставаться верным себе», sondern «уделять \
 внимание», «не изменять себе»; ukrainisch ebenso. Auch keine Vergangenheitsform in der Einzahl, \
 auch nicht in Sätzen in der Ich-Form — nicht «что я сделал», sondern «что было сделано».
-- Die Abschnitte maha und antar gehören nur zu "now". In den Lebensbereichen kommt die jetzige \
-Lebenszeit nicht vor.
-- Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, grammatisch einwandfrei, keine Emojis, \
+"""
+        + special
+        + """- Sprache laut Sprachrichtlinie, ALLES in dieser Sprache, grammatisch einwandfrei, keine Emojis, \
 kein Markdown.""" + "\n\n" + HOROSCOPE_CARE_RULE
+    )
 
-_FRONT_PROPERTIES = {
-    "title": {"type": "string", "description": "Titel des Berichts, max. 6 Wörter, ohne Fachwörter"},
-    "overview": {
+
+_FRONT_RULES = _front_rules(
+    """Du schreibst den vorderen Teil eines persönlichen Berichts, der oft verschenkt \
+wird. Du bekommst Abschnitte mit dem, was alte Bücher zur Geburtskarte dieser Person sagen. Daraus \
+machst du einen Text über die Person und ihr Leben — nicht über die Karte und nicht über die Bücher.""",
+    """- Nie vorkommen dürfen: Namen von Planeten, Häusern und Tierkreiszeichen, Sonne und Mond als \
+Himmelskörper, Bücher, Autoren, Übersetzer, "Lesarten", "Deutungen", Fachwörter, Perioden-Namen.""",
+    """- Die Abschnitte maha und antar gehören nur zu "now". In den Lebensbereichen kommt die jetzige \
+Lebenszeit nicht vor.
+""",
+)
+
+_TITLE_PROPERTY = {"type": "string", "description": "Titel des Berichts, max. 6 Wörter, ohne Fachwörter"}
+
+
+def _overview_property(strengths: str) -> dict:
+    return {
         "type": "object",
         "additionalProperties": False,
         "description": "Das Wichtigste auf einen Blick",
         "properties": {
-            "strengths": {"type": "string", "description": "Was an der Person stark ist: 2-3 kurze Sätze, höchstens 45 Wörter"},
+            "strengths": {"type": "string", "description": f"{strengths}: 2-3 kurze Sätze, höchstens 45 Wörter"},
             "attention": {"type": "string", "description": "Was behutsam Aufmerksamkeit braucht: 1-2 kurze Sätze, höchstens 35 Wörter"},
             "try": {"type": "string", "description": "Eine kleine, alltägliche, harmlose Sache passend zu 'attention', die sie selbst ausprobieren kann (kein Ritual, nichts zu Geld-, Gesundheits- oder Rechtsentscheidungen): 1-2 Sätze"},
         },
         "required": list(OVERVIEW_PARTS),
-    },
-    "themes": {
-        "type": "array",
-        "description": (
-            "Lebensbereiche in dieser Reihenfolge: character (Wesen und innere Kraft), work (Arbeit und "
-            "Anerkennung), money (Geld und Auskommen), relations (Beziehungen). Ordne nach dem, was die "
-            "Stellen selbst aussagen. Einen Bereich, zu dem keine Stelle etwas sagt, lässt du weg."
-        ),
-        "items": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "id": {"type": "string", "enum": list(JYOTISH_THEMES)},
-                "text": {"type": "string", "description": "30-100 Wörter in 1-2 Absätzen, durch eine Leerzeile getrennt"},
-                "sources": {"type": "array", "items": {"type": "string"},
-                            "description": "Kennungen der Abschnitte, aus denen dieser Text stammt"},
-            },
-            "required": ["id", "text", "sources"],
+    }
+
+
+_THEMES_PROPERTY = {
+    "type": "array",
+    "description": (
+        "Lebensbereiche in dieser Reihenfolge: character (Wesen und innere Kraft), work (Arbeit und "
+        "Anerkennung), money (Geld und Auskommen), relations (Beziehungen). Ordne nach dem, was die "
+        "Stellen selbst aussagen. Einen Bereich, zu dem keine Stelle etwas sagt, lässt du weg."
+    ),
+    "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "id": {"type": "string", "enum": list(JYOTISH_THEMES)},
+            "text": {"type": "string", "description": "30-100 Wörter in 1-2 Absätzen, durch eine Leerzeile getrennt"},
+            "sources": {"type": "array", "items": {"type": "string"},
+                        "description": "Kennungen der Abschnitte, aus denen dieser Text stammt"},
         },
+        "required": ["id", "text", "sources"],
     },
-    "now": {"type": "string", "description": (
-        "Die jetzige Lebenszeit, aus den Abschnitten maha und antar: 50-80 Wörter, ohne Jahreszahlen")},
 }
 
-JYOTISH_FRONT_TOOL = {
-    "name": "write_front",
-    "description": "Den vorderen Teil des Berichts abgeben.",
-    "strict": True,
-    "input_schema": {
-        "type": "object", "additionalProperties": False,
-        "properties": _FRONT_PROPERTIES, "required": list(_FRONT_PROPERTIES),
-    },
-}
+
+def _front_tool(properties: dict) -> dict:
+    return {
+        "name": "write_front",
+        "description": "Den vorderen Teil des Berichts abgeben.",
+        "strict": True,
+        "input_schema": {
+            "type": "object", "additionalProperties": False,
+            "properties": properties, "required": list(properties),
+        },
+    }
+
+
+JYOTISH_FRONT_TOOL = _front_tool({
+    "title": _TITLE_PROPERTY,
+    "overview": _overview_property("Was an der Person stark ist"),
+    "themes": _THEMES_PROPERTY,
+    "now": {"type": "string", "description": (
+        "Die jetzige Lebenszeit, aus den Abschnitten maha und antar: 50-80 Wörter, ohne Jahreszahlen")},
+})
 
 # Was vorn nicht stehen darf, in den vier Sprachen der Website. Nur Wortanfänge,
 # die nicht in Alltagswörtern stecken ("страху" ist nicht "Раху"; ukrainisch
@@ -1187,14 +1186,9 @@ _INFORMAL = re.compile(
 _GENDERED = re.compile(r"\bя\s+(?:не\s+)?[а-яіїєё]+(?:[аяиеёу]л|[аяи]в)(?:а|ся|ась)?\b", re.I)
 
 
-def _leaks_in(texts: list) -> list[str]:
+def _leaks_in(texts: list, *extra: re.Pattern) -> list[str]:
     return sorted({match.group(0) for text in texts
-                   for pattern in (_FRONT_LEAKS, _INFORMAL, _GENDERED) for match in pattern.finditer(str(text))})
-
-
-def _front_leaks(front: dict) -> list[str]:
-    return _leaks_in([
-        front["title"], *front["overview"].values(), front["now"], *(t["text"] for t in front["themes"])])
+                   for pattern in (_FRONT_LEAKS, _INFORMAL, _GENDERED, *extra) for match in pattern.finditer(str(text))})
 
 
 _ADDRESS_TOOL = {
@@ -1262,35 +1256,38 @@ def _section_texts(filled: dict, blocks: list[dict]) -> dict:
     return {block["id"]: {key: filled[block["id"]][key] for key in ("translation", "for_you")} for block in blocks}
 
 
-def _book_report(system: str, tool: dict, birth_data: dict, blocks: list[dict], label: str) -> dict:
-    """Wirft ValueError, wenn die Antwort unvollständig ist — dann wird später erneut versucht."""
-    report, stop_reason = _ask_for_book(system, tool, birth_data, blocks)
-    filled = _filled_sections(report)
-    complete = (
-        all(block["id"] in filled for block in blocks)
-        and str(report.get("title") or "").strip() and str(report.get("summary") or "").strip()
-        and isinstance(report.get("key_points"), list) and report["key_points"]
-        and all(isinstance(p, str) and p.strip() for p in report["key_points"])
-    )
-    if not complete:
-        raise ValueError(f"{label}-Antwort unvollständig (stop_reason={stop_reason})")
-    return {
-        "title": report["title"], "summary": report["summary"], "key_points": report["key_points"],
-        "overview": str(report.get("overview") or ""),
-        "texts": _section_texts(filled, blocks),
-    }
+def _missing_overview(front: dict) -> list[str]:
+    overview = front.get("overview")
+    overview = overview if isinstance(overview, dict) else {}
+    return [part for part in OVERVIEW_PARTS if not str(overview.get(part) or "").strip()]
 
 
-def _ask_for_front(birth_data: dict, blocks: list[dict], filled: dict, leaks: list[str]) -> dict:
-    """Ein vollständiger vorderer Teil aus den Übersetzungen, sonst ValueError."""
-    parts = "\n\n".join(
-        f"Abschnitt {block['id']}\nZur Karte: {block['facts']}\n{filled[block['id']]['translation']}" for block in blocks)
+def _with_text(themes) -> list[dict]:
+    """Das Schema erzwingt keine Inhalte: ein Bereich ohne Text entfällt."""
+    if not isinstance(themes, list):
+        return []
+    return [t for t in themes if isinstance(t, dict) and t.get("id") in JYOTISH_THEMES
+            and str(t.get("text") or "").strip()]
+
+
+def _ordered_themes(front: dict, known: set) -> list[dict]:
+    """In fester Reihenfolge; als Quelle zählen nur bekannte Abschnitte."""
+    by_id = {theme["id"]: theme for theme in front["themes"]}
+    return [
+        {"id": name, "text": by_id[name]["text"],
+         "sources": [s for s in by_id[name].get("sources") or [] if s in known]}
+        for name in JYOTISH_THEMES if name in by_id
+    ]
+
+
+def _ask_for_front(rules: str, tool: dict, check, birth_data: dict, parts: str, leaks: list[str]) -> dict:
+    """Ein vollständiger vorderer Teil, sonst ValueError. check(front) -> (front, fehlende Teile)."""
     again = f"\n\nDiese Wörter standen im letzten Entwurf und dürfen nicht vorkommen: {', '.join(leaks)}." if leaks else ""
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
-        max_tokens=4000,
-        system=_with_extra_instructions(_FRONT_RULES),
-        tools=[JYOTISH_FRONT_TOOL],
+        max_tokens=6000,
+        system=_with_extra_instructions(rules),
+        tools=[tool],
         tool_choice={"type": "tool", "name": "write_front"},
         messages=[{"role": "user", "content": (
             f"Sprachrichtlinie: {_language_directive(birth_data)}\n\n"
@@ -1298,27 +1295,59 @@ def _ask_for_front(birth_data: dict, blocks: list[dict], filled: dict, leaks: li
         )}],
     )
     front = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
-    overview, themes = front.get("overview"), front.get("themes")
-    # Das Schema erzwingt keine Inhalte: ein Bereich ohne Text entfällt, der Rest muss dastehen
-    themes = [t for t in themes if isinstance(t, dict) and t.get("id") in JYOTISH_THEMES
-              and str(t.get("text") or "").strip()] if isinstance(themes, list) else []
-    overview = overview if isinstance(overview, dict) else {}
-    missing = [key for key in ("title", "now") if not str(front.get(key) or "").strip()]
-    missing += [part for part in OVERVIEW_PARTS if not str(overview.get(part) or "").strip()]
-    missing += [] if themes else ["themes"]
+    front, missing = check(front)
     if missing:
-        raise ValueError(f"Jyotish-Vorderteil unvollständig: {', '.join(missing)} "
+        raise ValueError(f"Vorderteil unvollständig: {', '.join(missing)} "
                          f"(stop_reason={getattr(response, 'stop_reason', None)})")
-    return {**front, "themes": themes}
+    return front
 
 
-def _front(birth_data: dict, blocks: list[dict], filled: dict, leaks: list[str]) -> dict:
-    """Kommt der vordere Teil unvollständig, wird er einmal neu verlangt — die Übersetzungen bleiben."""
-    try:
-        return _ask_for_front(birth_data, blocks, filled, leaks)
-    except ValueError as error:
-        logger.warning("%s — neuer Versuch", error)
-        return _ask_for_front(birth_data, blocks, filled, leaks)
+def _front(rules: str, tool: dict, check, find_leaks, birth_data: dict, parts: str) -> dict:
+    """
+    Kommt der vordere Teil unvollständig, wird er einmal neu verlangt — der Anhang
+    bleibt. Stehen darin Wörter, die nach hinten gehören, ebenso.
+    """
+    def ask(leaks: list[str]) -> dict:
+        try:
+            return _ask_for_front(rules, tool, check, birth_data, parts, leaks)
+        except ValueError as error:
+            logger.warning("%s — neuer Versuch", error)
+            return _ask_for_front(rules, tool, check, birth_data, parts, leaks)
+
+    front = ask([])
+    leaks = find_leaks(front)
+    if leaks:
+        front = ask(leaks)
+        if find_leaks(front):
+            logger.warning("Vorderteil nennt noch: %s", ", ".join(find_leaks(front)))
+    return front
+
+
+def _front_parts(blocks: list[dict], filled: dict, label: str) -> str:
+    return "\n\n".join(
+        f"Abschnitt {block['id']}\n{label}: {block['facts']}\n{filled[block['id']]['translation']}" for block in blocks)
+
+
+def _sections_for_appendix(system: str, tool: dict, birth_data: dict, blocks: list[dict], label: str) -> dict:
+    """Übersetzung und Erklärung je Abschnitt; ValueError, wenn einer fehlt."""
+    report, stop_reason = _ask_for_book(system, tool, birth_data, blocks)
+    filled = _filled_sections(report)
+    if not all(block["id"] in filled for block in blocks):
+        raise ValueError(f"{label}-Antwort unvollständig (stop_reason={stop_reason})")
+    _use_polite_address(filled)
+    return filled
+
+
+def _jyotish_front_check(front: dict):
+    themes = _with_text(front.get("themes"))
+    missing = [key for key in ("title", "now") if not str(front.get(key) or "").strip()]
+    missing += _missing_overview(front) + ([] if themes else ["themes"])
+    return {**front, "themes": themes}, missing
+
+
+def _front_leaks(front: dict) -> list[str]:
+    return _leaks_in([
+        front["title"], *front["overview"].values(), front["now"], *(t["text"] for t in front["themes"])])
 
 
 def generate_jyotish_warm_teaser(birth_data: dict, blocks: list[dict]) -> str:
@@ -1351,29 +1380,14 @@ def generate_jyotish_book_report(birth_data: dict, blocks: list[dict]) -> dict:
     Text nach Lebensbereichen. Stehen vorn doch Planeten oder Bücher, wird er
     einmal neu verlangt.
     """
-    report, stop_reason = _ask_for_book(_JYOTISH_BOOK_RULES, JYOTISH_BOOK_TOOL, birth_data, blocks)
-    filled = _filled_sections(report)
-    if not all(block["id"] in filled for block in blocks):
-        raise ValueError(f"Jyotish-Antwort unvollständig (stop_reason={stop_reason})")
-    _use_polite_address(filled)
-
-    front = _front(birth_data, blocks, filled, [])
-    leaks = _front_leaks(front)
-    if leaks:
-        front = _front(birth_data, blocks, filled, leaks)
-        if _front_leaks(front):
-            logger.warning("Jyotish-Vorderteil nennt noch: %s", ", ".join(_front_leaks(front)))
-
+    filled = _sections_for_appendix(_JYOTISH_BOOK_RULES, JYOTISH_BOOK_TOOL, birth_data, blocks, "Jyotish")
+    front = _front(_FRONT_RULES, JYOTISH_FRONT_TOOL, _jyotish_front_check, _front_leaks, birth_data,
+                   _front_parts(blocks, filled, "Zur Karte"))
     known = {block["id"] for block in blocks} - {"maha", "antar", "rules"}     # keine Lebensbereiche
-    by_id = {theme["id"]: theme for theme in front["themes"]}
     return {
         "title": front["title"],
         "overview": {part: front["overview"][part] for part in OVERVIEW_PARTS},
-        "themes": [
-            {"id": name, "text": by_id[name]["text"],
-             "sources": [s for s in by_id[name].get("sources") or [] if s in known]}
-            for name in JYOTISH_THEMES if name in by_id
-        ],
+        "themes": _ordered_themes(front, known),
         "now": front["now"],
         "texts": _section_texts(filled, blocks),
     }
@@ -1413,21 +1427,48 @@ Das Geschlecht der Person ist unbekannt — formuliere geschlechtsneutral.
 - Schreibe grammatisch einwandfrei.""" + "\n\n" + HOROSCOPE_CARE_RULE
 
 
-NUMEROLOGY_TOOL = {
-    **_BOOK_TOOL,
-    "description": "Den ausformulierten Zahlen-Bericht abgeben.",
-    "input_schema": {
-        **_BOOK_TOOL["input_schema"],
-        "properties": {
-            **_BOOK_TOOL["input_schema"]["properties"],
-            "key_points": {
-                "type": "array",
-                "description": "Genau drei kurze Sätze zu den Zahlen dieser Person, nur aus den Abschnitten, keine Ratschläge",
-                "items": {"type": "string"},
-            },
-        },
-    },
-}
+NUMEROLOGY_TOOL = _book_tool("Den ausformulierten Zahlen-Bericht abgeben.")
+
+# Harte Wörter der Bücher; vorn haben sie nichts zu suchen
+_HARSH = re.compile(
+    r"\b(смерт\w*|гибел\w*|разорени\w*|катастроф\w*|болезн\w*|хвороб\w*|death|ruin\w*|disaster|"
+    r"Tod|Todes|Untergang|Krankheit\w*)\b",
+    re.I,
+)
+
+_NUMEROLOGY_FRONT_RULES = _front_rules(
+    """Du schreibst den vorderen Teil eines persönlichen Berichts, der oft verschenkt \
+wird. Du bekommst Abschnitte mit dem, was ein altes Buch zu den Zahlen aus Name und Geburtstag \
+dieser Person sagt. Daraus machst du einen Text über die Person und ihr Leben — nicht über die \
+Zahlen und nicht über das Buch.""",
+    """- Nie vorkommen dürfen: Zahlen und Ziffern (außer Kalendertagen in "lucky"), Planeten, \
+Tierkreiszeichen, das Buch, der Autor, "Deutungen", Fachwörter.""",
+    """- Der Abschnitt luck gehört nur zu "lucky". Dort nennst du die Tage, Farben und Steine, die \
+er nennt, ohne Versprechen und ohne Rat (kein "tragen Sie", "meiden Sie").
+""",
+)
+
+NUMEROLOGY_FRONT_TOOL = _front_tool({
+    "title": _TITLE_PROPERTY,
+    "overview": _overview_property("Was an der Person stark ist"),
+    "themes": _THEMES_PROPERTY,
+    "lucky": {"type": "string", "description": (
+        "Nur aus dem Abschnitt luck: welche Wochentage, Kalendertage, Farben und Steine dort als günstig "
+        "genannt sind, 1-3 Sätze. Nennt der Abschnitt nichts davon, leer lassen.")},
+})
+
+
+def _numerology_front_check(front: dict):
+    themes = _with_text(front.get("themes"))
+    missing = ["title"] if not str(front.get("title") or "").strip() else []
+    missing += _missing_overview(front) + ([] if themes else ["themes"])
+    return {**front, "themes": themes}, missing
+
+
+def _numerology_front_leaks(front: dict) -> list[str]:
+    texts = [front["title"], *front["overview"].values(), *(t["text"] for t in front["themes"])]
+    digits = [match for text in texts for match in re.findall(r"\d+", str(text))]
+    return sorted({*_leaks_in([*texts, front.get("lucky") or ""], _HARSH), *digits})
 
 
 def generate_numerology_teaser(birth_data: dict, block: dict) -> str:
@@ -1447,7 +1488,18 @@ def generate_numerology_teaser(birth_data: dict, block: dict) -> str:
 
 
 def generate_numerology_report(birth_data: dict, blocks: list[dict]) -> dict:
-    return _book_report(_NUMEROLOGY_RULES, NUMEROLOGY_TOOL, birth_data, blocks, "Numerologie")
+    """Wie beim Jyotish-Bericht: hinten das Buch, vorn ein Text nach Lebensbereichen."""
+    filled = _sections_for_appendix(_NUMEROLOGY_RULES, NUMEROLOGY_TOOL, birth_data, blocks, "Numerologie")
+    front = _front(_NUMEROLOGY_FRONT_RULES, NUMEROLOGY_FRONT_TOOL, _numerology_front_check,
+                   _numerology_front_leaks, birth_data, _front_parts(blocks, filled, "Angaben"))
+    known = {block["id"] for block in blocks} - {"luck", "accord"}             # keine Lebensbereiche
+    return {
+        "title": front["title"],
+        "overview": {part: front["overview"][part] for part in OVERVIEW_PARTS},
+        "themes": _ordered_themes(front, known),
+        "lucky": str(front.get("lucky") or "").strip(),
+        "texts": _section_texts(filled, blocks),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1575,28 +1627,31 @@ def generate_tarot_teaser(birth_data: dict, question: str, card: dict) -> str:
     return "".join(b.text for b in response.content if b.type == "text").strip()
 
 
-_LABELS = ("question", "from_book", "translation", "for_you", "summary", "key_points", "reversed")
+# Überschriften in der Sprache des Kunden (der Bot kann jede Sprache)
+_LABEL_DEFAULTS = {
+    "question": "Deine Frage", "summary": "Zu deiner Frage insgesamt",
+    "reversed": "umgekehrte Lage (steht in Klammern hinter jedem Kartennamen, muss zu jedem grammatischen Geschlecht passen)",
+    "strengths": "Was für dich spricht", "attention": "Worauf du achten kannst", "try": "Was du ausprobieren kannst",
+    "source": "Gezogene Karte", "spread": "Deine Legung", "now": "Wo du gerade stehst", "past": "Woher es kommt",
+    "ahead": "Wohin es sich bewegt", "outcome": "Hoffnungen und Ausblick", "explanation": "Erklärung",
+}
+_LABELS = tuple(_LABEL_DEFAULTS)
+_CARD_FIELDS = ("position_name", "position_meaning", "card_name", "translation", "for_you")
 
+# Hinten (Anhang): Buchdeutung übersetzt und auf die Frage bezogen
 TAROT_READING_TOOL = {
     "name": "write_reading",
     "description": "Die ausformulierte Tarot-Legung abgeben.",
     "input_schema": {
         "type": "object",
         "properties": {
-            "title": {"type": "string", "description": "Titel der Legung, max. 6 Wörter, nicht die Frage wiederholen"},
             "labels": {
                 "type": "object",
-                "description": (
-                    "Kurze Überschriften in der Zielsprache: question='Deine Frage', "
-                    "from_book='Im Buch steht', translation='Übersetzung', "
-                    "for_you='Zu deiner Frage', summary='Zusammenfassung', key_points='Kurz zu deiner Frage', "
-                    "reversed='umgekehrte Lage' "
-                    "(steht in Klammern hinter jedem Kartennamen, muss zu jedem grammatischen Geschlecht passen)"
-                ),
+                "description": "Kurze Überschriften in der Zielsprache: " + ", ".join(
+                    f"{key}='{text}'" for key, text in _LABEL_DEFAULTS.items()),
                 "properties": {key: {"type": "string"} for key in _LABELS},
                 "required": list(_LABELS),
             },
-            "overview": {"type": "string", "description": _OVERVIEW.replace("aus den Abschnitten", "aus den zehn Karten")},
             "cards": {
                 "type": "array",
                 "description": "Genau ein Eintrag je Position, in derselben Reihenfolge",
@@ -1609,24 +1664,75 @@ TAROT_READING_TOOL = {
                         "translation": {"type": "string", "description": "Getreue Übersetzung der Buchdeutung"},
                         "for_you": {"type": "string", "description": "2-4 Sätze: Deutung, Position und Frage"},
                     },
-                    "required": ["position_name", "position_meaning", "card_name", "translation", "for_you"],
+                    "required": list(_CARD_FIELDS),
                 },
             },
-            "summary": {"type": "string", "description": "2-3 kurze Absätze, durch eine Leerzeile getrennt, nur aus den zehn Karten"},
-            "key_points": {
-                "type": "array",
-                "description": "Genau drei kurze Sätze zur Frage, jeder nennt die Karte, aus der er folgt; keine eigenen Ratschläge",
-                "items": {"type": "string"},
-            },
         },
-        "required": ["title", "overview", "labels", "cards", "summary", "key_points"],
+        "required": ["labels", "cards"],
     },
 }
 
+_TAROT_FRONT_RULES = _front_rules(
+    """Du schreibst den vorderen Teil einer persönlichen Tarot-Legung, die oft verschenkt wird. Du \
+bekommst die Frage der Person und zehn Abschnitte: je ein Platz der Legung und was ein altes Buch \
+zur dort gezogenen Karte sagt. Daraus machst du einen Text über die Person und ihre Frage — nicht \
+über die Karten und nicht über das Buch.""",
+    """- Nie vorkommen dürfen: die Namen der Karten, das Wort "Karte", das Buch, der Autor, \
+"Deutung", "Position", Planeten, Fachwörter.""",
+    """- Die Antwort auf die Frage ist kein Ja oder Nein und keine Entscheidung für die Person.
+- Dreht sich die Frage um Gesundheit, Tod, Recht oder Geld: triff dazu keine Aussage, sag nur, \
+worauf die Person für sich achten kann.
+""",
+)
+
+TAROT_FRONT_TOOL = _front_tool({
+    "title": {"type": "string", "description": "Titel der Legung, max. 6 Wörter, ohne Kartennamen, nicht die Frage wiederholen"},
+    "overview": _overview_property("Was in dieser Lage für die Person spricht"),
+    "cards": {
+        "type": "array",
+        "description": "Genau ein Eintrag je Abschnitt",
+        "items": {
+            "type": "object", "additionalProperties": False,
+            "properties": {
+                "number": {"type": "integer", "description": "Nummer des Abschnitts"},
+                "text": {"type": "string", "description": "35-60 Wörter: was dieser Platz für die Person und ihre Frage bedeutet, ohne den Kartennamen"},
+            },
+            "required": ["number", "text"],
+        },
+    },
+    "summary": {"type": "string", "description": "Alles zusammen zur Frage: 70-110 Wörter in 2 Absätzen, durch eine Leerzeile getrennt"},
+})
+
+# "карта" nur als ganzes Wort: "картина" ist erlaubt
+_CARD_TALK = re.compile(
+    r"\b(карт(?:а|ы|е|у|ой|ам|ами|ах)?|аркан\w*|таро|уэйт\w*|уейт\w*|waite|cards?|Karten?)\b", re.I)
+
+
+def _tarot_front_leaks(front: dict) -> list[str]:
+    return _leaks_in([front["title"], *front["overview"].values(), front["summary"],
+                      *front["cards"].values()], _HARSH, _CARD_TALK)
+
+
+def _tarot_front_check(count: int):
+    def check(front: dict):
+        cards = front.get("cards")
+        texts = {
+            c.get("number"): str(c.get("text") or "").strip() for c in cards if isinstance(c, dict)
+        } if isinstance(cards, list) else {}
+        missing = [key for key in ("title", "summary") if not str(front.get(key) or "").strip()]
+        missing += _missing_overview(front)
+        missing += [f"card {n}" for n in range(1, count + 1) if not texts.get(n)]
+        return {**front, "cards": texts}, missing
+    return check
+
 
 def generate_tarot_reading(birth_data: dict, question: str, spread: list[dict]) -> dict:
-    """Wirft ValueError, wenn die Antwort unvollständig ist — dann wird wie
-    bei den anderen Berichten später erneut versucht."""
+    """
+    Zwei Aufrufe: hinten je Karte Übersetzung und Erklärung, vorn daraus ein Text
+    in warmer Alltagssprache ("front" je Karte). Wirft ValueError, wenn die
+    Antwort unvollständig ist — dann wird wie bei den anderen Berichten später
+    erneut versucht.
+    """
     blocks = "\n\n".join(_tarot_card_block(card) for card in spread)
     response = client.messages.create(
         model=Config.ANTHROPIC_MODEL,
@@ -1640,16 +1746,12 @@ def generate_tarot_reading(birth_data: dict, question: str, spread: list[dict]) 
             f"Frage des Kunden: {question}\n\n{blocks}"
         )}],
     )
-    reading = next((b.input for b in response.content if b.type == "tool_use"), None)
-    cards = (reading or {}).get("cards")
+    reading = next((b.input for b in response.content if b.type == "tool_use"), None) or {}
+    cards, labels = reading.get("cards"), reading.get("labels")
     complete = (
         isinstance(cards, list) and len(cards) == len(spread)
-        and all(isinstance(c, dict) and all(str(c.get(k) or "").strip() for k in
-                ("position_name", "position_meaning", "card_name", "translation", "for_you")) for c in cards)
-        and all(str((reading.get("labels") or {}).get(k) or "").strip() for k in _LABELS)
-        and str(reading.get("title") or "").strip() and str(reading.get("summary") or "").strip()
-        and isinstance(reading.get("key_points"), list) and reading["key_points"]
-        and all(isinstance(p, str) and p.strip() for p in reading["key_points"])
+        and all(isinstance(c, dict) and all(str(c.get(k) or "").strip() for k in _CARD_FIELDS) for c in cards)
+        and isinstance(labels, dict) and all(str(labels.get(k) or "").strip() for k in _LABELS)
     )
     if not complete:
         raise ValueError(f"Tarot-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
@@ -1657,7 +1759,22 @@ def generate_tarot_reading(birth_data: dict, question: str, spread: list[dict]) 
     for text in cards:
         text["position_name"] = re.sub(r"^\s*\d+\s*[.):]\s*", "", text["position_name"])
         text["card_name"] = re.sub(r"\s*\([^)]*\)\s*$", "", text["card_name"])
-    return reading
+    numbered = {str(card["number"]): text for card, text in zip(spread, cards)}
+    _use_polite_address(numbered)
+
+    parts = f"Frage der Person: {question}\n\n" + "\n\n".join(
+        f"Abschnitt {card['number']}\nPlatz: {numbered[str(card['number'])]['position_name']} — "
+        f"{numbered[str(card['number'])]['position_meaning']}\n{numbered[str(card['number'])]['translation']}"
+        for card in spread)
+    front = _front(_TAROT_FRONT_RULES, TAROT_FRONT_TOOL, _tarot_front_check(len(spread)),
+                   _tarot_front_leaks, birth_data, parts)
+    return {
+        "title": front["title"],
+        "labels": labels,
+        "overview": {part: front["overview"][part] for part in OVERVIEW_PARTS},
+        "cards": [{**numbered[str(card["number"])], "front": front["cards"][card["number"]]} for card in spread],
+        "summary": front["summary"],
+    }
 
 
 TAROT_RENEWAL_TOOL = {

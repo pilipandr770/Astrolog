@@ -33,6 +33,24 @@ POSITION_NAMES = {
            "What is before you", "Yourself", "Your surroundings", "Hopes and fears", "What will come"],
 }
 
+# Im Bericht stehen die zehn Plätze in vier Kapiteln; die Überschriften kommen
+# mit der Legung in der Sprache des Kunden (labels)
+CHAPTERS = (("now", (1, 2, 7, 8)), ("past", (4, 5)), ("ahead", (3, 6)), ("outcome", (9, 10)))
+
+
+def paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in (text or "").split("\n") if p.strip()]
+
+
+def overview_parts(reading: dict) -> list[dict]:
+    """„Das Wichtigste“ als Blöcke; ältere Legungen haben nur einen Fließtext."""
+    overview = reading.get("overview") or ""
+    if isinstance(overview, dict):
+        return [{"heading": reading["labels"][part], "paragraphs": paragraphs(overview[part])}
+                for part in ("strengths", "attention", "try") if overview.get(part)]
+    return [{"heading": "", "paragraphs": paragraphs(overview)}] if overview else []
+
+
 # Echter Zufall (os.urandom), keine vorhersagbare Folge
 _random = secrets.SystemRandom()
 

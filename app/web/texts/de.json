@@ -45,7 +45,7 @@
   "teaser_loading": "Wird übersetzt und auf deine Frage bezogen…",
   "teaser_unavailable": "Die Erläuterung hat gerade nicht geklappt. Das Zitat steht oben, der volle Bericht ist davon nicht betroffen.",
   "buy_title": "Der ganze Bericht",
-  "buy_text": "Alle zehn Karten: Buchzitat, Übersetzung und Bezug zu deiner Frage, Zusammenfassung und PDF.",
+  "buy_text": "Alle zehn Karten: in einfachen Worten, was sie zu deiner Frage sagen, und im Anhang die Buchzitate mit Übersetzung. Auf der Seite und als PDF.",
   "price_line": "Einmalig {price} €, kein Abo.",
   "email_label": "Deine E-Mail",
   "email_hint": "Dorthin schicken wir den Link zum Bericht.",
@@ -60,7 +60,7 @@
   "translation_title": "Übersetzung",
   "for_you_title": "Zu deiner Frage",
   "btn_pdf": "PDF herunterladen",
-  "pdf_about": "Quelle der Deutungen: A. E. Waite, „The Pictorial Key to the Tarot“ (1911), Karten gezeichnet von Pamela Colman Smith (1909). Die englischen Zitate stehen wörtlich so im Buch, zugeordnet zu den Karten, die du selbst gemischt und gezogen hast. Übersetzung und Bezug zu deiner Frage hat eine KI geschrieben. Die Legung dient der Unterhaltung und Selbstreflexion, sie ist keine Vorhersage und ersetzt keine medizinische, rechtliche oder finanzielle Beratung.",
+  "pdf_about": "Quelle der Deutungen: A. E. Waite, „The Pictorial Key to the Tarot“ (1911), Karten gezeichnet von Pamela Colman Smith (1909). Die englischen Zitate im Anhang stehen wörtlich so im Buch, zugeordnet zu den Karten, die du selbst gemischt und gezogen hast. Die Texte vorn, die Übersetzung und die Erklärungen hat eine KI geschrieben. Die Legung dient der Unterhaltung und Selbstreflexion, sie ist keine Vorhersage und ersetzt keine medizinische, rechtliche oder finanzielle Beratung.",
   "cabinet_title": "Meine Berichte",
   "cabinet_empty": "Noch kein Bericht.",
   "login_title": "Anmelden per E-Mail-Link",
@@ -223,7 +223,7 @@
   "num_omitted_note": "[…] Hier ist eine Stelle über Tod, Krankheit oder Verletzungen ausgelassen.",
   "ref_numbers": "Cheiro's Book of Numbers, S. {pages}",
   "num_about": "Die Zahlen sind nach der Buchstabentabelle und den Regeln aus Cheiro's Book of Numbers (London, Herbert Jenkins) berechnet. Die englischen Zitate stammen wörtlich aus diesem Buch; Stellen über Tod, Krankheit und Verletzungen sind ausgelassen. Übersetzung und Erklärung hat eine KI geschrieben. Das Buch spricht in der Sprache seiner Zeit. Der Bericht dient der Unterhaltung und zum Nachdenken, er ist keine Vorhersage und ersetzt keine medizinische, rechtliche oder finanzielle Beratung.",
-  "num_buy_text": "Die Texte des Buchs zu deiner Namenszahl, deinen zusammengesetzten Zahlen, den „glücklichen“ Tagen und dazu, wie die beiden Zahlen zueinander stehen, jeweils mit Übersetzung und Erklärung. Auf der Seite und als PDF.",
+  "num_buy_text": "Die Deutung in einfachen Worten nach Lebensbereichen, und im Anhang alles, was das Buch zu deinen Zahlen sagt, mit Übersetzung und Erklärung. Auf der Seite und als PDF.",
   "num_teaser_loading": "Wir schlagen das Buch auf …",
   "num_teaser_unavailable": "Die Erklärung ist gerade nicht gelungen. Zitat und Zahlen stehen oben; für den vollständigen Bericht macht das nichts.",
   "num_generating_text": "Wir schreiben deinen Bericht. Das dauert meist etwa eine Minute, die Seite aktualisiert sich selbst.",
@@ -355,5 +355,9 @@
   "periods_how": "Jeder farbige Balken ist die Periode eines Planeten. Oben das ganze Leben, unten die jetzige große Periode in ihren Abschnitten.",
   "you_are_here": "du bist hier",
   "explanation_title": "Erklärung",
-  "jyotish_source_note": "Vorn steht die Deutung in einfachen Worten; eine KI hat sie nach zwei alten Büchern geschrieben, und „Was du ausprobieren kannst“ ist ihr eigener Vorschlag. Was wörtlich in den Büchern steht, mit allen Einschränkungen, findest du im Anhang."
+  "jyotish_source_note": "Vorn steht die Deutung in einfachen Worten; eine KI hat sie nach zwei alten Büchern geschrieben, und „Was du ausprobieren kannst“ ist ihr eigener Vorschlag. Was wörtlich in den Büchern steht, mit allen Einschränkungen, findest du im Anhang.",
+  "tarot_source_note": "Vorn steht die Legung in einfachen Worten; geschrieben hat sie eine KI nach Waites Deutungen, „Was du ausprobieren kannst“ ist ihr eigener Vorschlag. Was das Buch wörtlich zu jeder Karte sagt, steht im Anhang.",
+  "tarot_spread_how": "Die Zahlen zeigen die Plätze der Legung, das keltische Kreuz. Karte 2 liegt quer über Karte 1. Ein umgekehrtes Bild heißt, dass die Karte in umgekehrter Lage gezogen wurde.",
+  "numerology_source_note": "Vorn steht die Deutung in einfachen Worten; geschrieben hat sie eine KI nach einem alten Buch, „Was du ausprobieren kannst“ ist ihr eigener Vorschlag. Was das Buch wörtlich sagt, steht im Anhang.",
+  "num_how": "Jeder Buchstabe des Namens hat nach der Tabelle des Buchs einen Wert von 1 bis 8. Die Werte jedes Wortes werden addiert und auf eine Ziffer gebracht; die Ziffern aller Wörter ergeben die Namenszahl. Die Geburtszahl kommt allein aus dem Tag des Monats."
 }
