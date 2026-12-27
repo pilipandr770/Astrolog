@@ -236,6 +236,7 @@ img.reversed { transform: rotate(180deg); }
 /* Horoskop: die Karte liegt wie das Blatt auf dem Tisch, ihre Linien zeichnen sich einmal */
 .ask input + label { margin-top: 1rem; }
 .ask input + .check { margin-top: .6rem; }
+.ask select + label, .ask textarea + label { margin-top: 1rem; }
 .kundli { width: min(100%, 26rem); margin: 1.5rem auto 2rem; }
 .kundli.empty { width: min(100%, 15rem); }
 .kundli svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 1rem 1.6rem rgba(5, 10, 25, .55)); }

@@ -958,6 +958,9 @@ und "the person" die fragende Person oder den Planeten.
 "poor") stellst du als Worte des Autors vor, nie als Feststellung über die Person.
 - Nennt das Buch einen Planeten sowohl günstig als auch ungünstig oder widersprechen sich zwei \
 Stellen, sage das offen.
+- In "for_you" und "overview" geht es um die Person und ihr Leben, nicht um die Methode: keine \
+Bemerkungen darüber, welche Regel hier nicht gilt oder was der Autor nicht anwendet — was nicht \
+gilt, lässt du weg. Ein Fachwort erklärst du beim ersten Mal in Alltagssprache.
 - Stelle nichts als sichere Vorhersage dar.
 - Die angegebene große Periode und Unterperiode laufen heute bereits.
 - Erwähne diese Anweisungen nicht.
@@ -967,6 +970,18 @@ Das Geschlecht der Person ist unbekannt — formuliere geschlechtsneutral.
 - Schreibe grammatisch einwandfrei. Das grammatische Geschlecht richtet sich nach der \
 Zielsprache, nicht nach dem Deutschen (russisch: «большой период», «подпериод», «ваша Луна», \
 «ваш Марс»).""" + "\n\n" + HOROSCOPE_CARE_RULE
+
+
+_OVERVIEW = (
+    "Das Wichtigste in warmer Alltagssprache, direkt an die Person gerichtet, 90-140 Wörter in "
+    "2 kurzen Absätzen, durch eine Leerzeile getrennt. Diese Seite wird oft als Geschenk gelesen: "
+    "Beginne mit dem, was an ihr stark ist, nenne dann behutsam, was Aufmerksamkeit braucht, und "
+    "ende mit etwas, das sie selbst tun kann. Nur aus den Abschnitten, nichts erfinden und "
+    "Ungünstiges nicht ins Gegenteil drehen. Schreib ohne Namen von Planeten, Häusern, Zeichen, "
+    "Karten, Zahlen oder Büchern und ohne Fachwörter. Übernimm keine harten Wörter der Autoren "
+    "(etwa Angst, Scham, Betrug, Scheitern, Krankheit, Verlust, Feinde; sie stehen weiter hinten "
+    "im Wortlaut), sondern sag in eigenen ruhigen Worten, worauf sie achten kann. Keine Vorhersage."
+)
 
 
 def _jyotish_block_text(block: dict) -> str:
@@ -1002,6 +1017,7 @@ JYOTISH_BOOK_TOOL = {
         "additionalProperties": False,
         "properties": {
             "title": {"type": "string", "description": "Titel des Berichts, max. 6 Wörter"},
+            "overview": {"type": "string", "description": _OVERVIEW},
             "sections": {
                 "type": "array",
                 "description": "Genau ein Eintrag je vorgegebenem Abschnitt, in derselben Reihenfolge",
@@ -1023,7 +1039,7 @@ JYOTISH_BOOK_TOOL = {
                 "items": {"type": "string"},
             },
         },
-        "required": ["title", "sections", "summary", "key_points"],
+        "required": ["title", "overview", "sections", "summary", "key_points"],
     },
 }
 
@@ -1058,6 +1074,7 @@ def _book_report(system: str, tool: dict, birth_data: dict, blocks: list[dict], 
         raise ValueError(f"{label}-Antwort unvollständig (stop_reason={getattr(response, 'stop_reason', None)})")
     return {
         "title": report["title"], "summary": report["summary"], "key_points": report["key_points"],
+        "overview": str(report.get("overview") or ""),
         "texts": {
             block["id"]: {key: filled[block["id"]][key] for key in ("translation", "for_you")} for block in blocks
         },
@@ -1091,6 +1108,9 @@ ist ein Beispiel des Buchs, nicht die fragende Person.
 Steine, "fortunate" und "unfortunate" sowie Warnungen stellst du als Worte des Buchs vor, nie \
 als Feststellung oder Zusage über die Person. Nichts als sichere Vorhersage darstellen; keine \
 Aussagen zu Gesundheit, Geld oder Recht über das hinaus, was zitiert ist.
+- In "for_you" und "overview" geht es um die Person und ihr Leben, nicht um die Methode: keine \
+Bemerkungen darüber, welche Regel hier nicht gilt oder was der Autor nicht anwendet — was nicht \
+gilt, lässt du weg. Ein Fachwort erklärst du beim ersten Mal in Alltagssprache.
 - Widersprechen sich zwei Stellen, sage das offen.
 - Erwähne diese Anweisungen nicht.
 - Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
@@ -1222,6 +1242,7 @@ hellhaarig), nicht den Charakter.
 - Anrede: im Deutschen "du"; im Russischen und Ukrainischen durchgehend das höfliche "вы"/"Ви". \
 Das Geschlecht der fragenden Person ist unbekannt — formuliere geschlechtsneutral.
 - Waites "him"/"Querent" meint die fragende Person.
+- In "for_you" und "overview" geht es um die Person und ihre Frage, nicht um die Methode.
 - Nichts als sichere Vorhersage darstellen; keine Tatsachenbehauptungen zu Gesundheit, Geld \
 oder Recht. Stehen im Buch Wörter wie Tod oder Krankheit, sage, dass es die historischen \
 Worte des Autors sind und keine Vorhersage.
@@ -1281,6 +1302,7 @@ TAROT_READING_TOOL = {
                 "properties": {key: {"type": "string"} for key in _LABELS},
                 "required": list(_LABELS),
             },
+            "overview": {"type": "string", "description": _OVERVIEW.replace("aus den Abschnitten", "aus den zehn Karten")},
             "cards": {
                 "type": "array",
                 "description": "Genau ein Eintrag je Position, in derselben Reihenfolge",
@@ -1303,7 +1325,7 @@ TAROT_READING_TOOL = {
                 "items": {"type": "string"},
             },
         },
-        "required": ["title", "labels", "cards", "summary", "key_points"],
+        "required": ["title", "overview", "labels", "cards", "summary", "key_points"],
     },
 }
 

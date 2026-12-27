@@ -159,6 +159,7 @@ def present(result: dict, lang: str) -> dict:
         "calc_birth": t("num_calc_birth").format(day=calc["birth_day"], steps=steps(calc["birth_day"])),
         "calc_full": full,
         "compounds": ", ".join(compounds),
+        "overview": [p.strip() for p in model.get("overview", "").split("\n") if p.strip()],
         "summary": [p.strip() for p in model.get("summary", "").split("\n") if p.strip()],
         "key_points": model.get("key_points", []),
     }

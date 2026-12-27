@@ -26,6 +26,7 @@ from app.models import conversation_state
 from app.services import (
     claude_service,
     dasha,
+    gift,
     jyotish,
     messaging,
     natal_chart,
@@ -225,6 +226,7 @@ def _generate_and_send_lal_kitab(phone: str, state: dict) -> bool:
         report_calendar_end_date=calendar_end_date.isoformat() if calendar_end_date else None,
     )
     logger.info("Bericht erfolgreich an %s gesendet.", phone)
+    gift.offer(phone, pdf_path, interpretation, "lalkitab")
     return True
 
 
@@ -315,6 +317,7 @@ def _generate_and_send_jyotish(phone: str, state: dict) -> bool:
         report_calendar_end_date=calendar_end_date.isoformat() if calendar_end_date else None,
     )
     logger.info("Jyotish-Bericht erfolgreich an %s gesendet.", phone)
+    gift.offer(phone, pdf_path, interpretation, "jyotish")
     return True
 
 
@@ -380,4 +383,5 @@ def _generate_and_send_tarot(phone: str, state: dict) -> bool:
         post_report_chat_history=None, report_calendar_end_date=None,
     )
     logger.info("Tarot-Legung erfolgreich an %s gesendet.", phone)
+    gift.offer(phone, pdf_path, reading["summary"], "tarot")
     return True

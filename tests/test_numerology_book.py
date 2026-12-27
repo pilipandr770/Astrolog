@@ -151,5 +151,5 @@ def test_running_head_keeps_the_apostrophe():
     folder = Path(__file__).parent.parent / "app" / "templates"
     env = Environment(loader=FileSystemLoader(folder), autoescape=True)
     html = env.get_template("report_base.html").render(
-        method_label="Cheiro's Book of Numbers", birth_data={"date": "24.04.1990"})
+        method_label="Cheiro's Book of Numbers", birth_data={"date": "24.04.1990"}, fixed={})
     assert 'content: "Cheiro’s Book of Numbers";' in html

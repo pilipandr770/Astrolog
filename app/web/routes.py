@@ -6,6 +6,7 @@ E-Mail-Adresse meldet NICHT an — dafür gibt es nur den Link per E-Mail.
 import glob
 import hashlib
 import hmac
+import io
 import ipaddress
 import json
 import logging
@@ -20,7 +21,7 @@ from flask import (
 )
 
 from app.config import Config
-from app.services import tarot
+from app.services import gift, tarot
 from app.web import consult, horoscope, i18n, jyotish, mail, membership, numerology, service, showcase, store
 
 logger = logging.getLogger(__name__)
@@ -382,7 +383,9 @@ def reading(lang, reading_id):
         item = store.get_reading(reading_id)
     result = json.loads(item["interpretation"]) if item["interpretation"] else None
     days, questions = consult.window(item["service"])
-    extra = {"chat": _chat(item), "member": _member(item), "included": {"days": days, "questions": questions}}
+    extra = {"chat": _chat(item), "member": _member(item), "included": {"days": days, "questions": questions},
+             "gift_error": _gift_error(),
+             "gift_action": url_for("web.reading_gift", lang=lang, reading_id=item["id"])}
     if item["service"] == horoscope.JYOTISH:
         book = jyotish.present(result or jyotish.analyze(item), lang)
         return render_template(
@@ -542,6 +545,75 @@ def pdf(lang, reading_id):
         horoscope.SERVICE: "horoscope.pdf", horoscope.JYOTISH: "jyotish.pdf", numerology.SERVICE: "numbers.pdf",
     }.get(item["service"], "tarot.pdf")
     return send_file(path, mimetype="application/pdf", as_attachment=True, download_name=name)
+
+
+# --- Geschenk-Ausgabe ------------------------------------------------------
+
+GIFTS_PER_DAY = 20
+GIFT_ERRORS = ("name", "session", "limit", "failed")
+
+
+def _gift_error() -> str:
+    error = request.args.get("gift", "")
+    return error if error in GIFT_ERRORS else ""
+
+
+def _gift_file(lang: str, source: str, kind: str, key: str) -> tuple[object, str]:
+    """(Antwort mit der Datei, "") oder (None, Fehlerschlüssel)."""
+    if not _csrf_ok():
+        return None, "session"
+    name = gift.clean(request.form.get("name", ""), gift.NAME_LENGTH)
+    if not name:
+        return None, "name"
+    occasion = request.form.get("occasion", "")
+    if occasion not in gift.OCCASIONS:
+        occasion = "gift"
+    # Jede Datei kostet Rechenzeit — Grenze je Bericht und für alle zusammen
+    if not (store.hit(f"gift:{key}", GIFTS_PER_DAY) and store.hit("gift:all", 500)):
+        return None, "limit"
+    try:
+        from app.services import pdf_generator
+
+        content = pdf_generator.gift_pdf(
+            source, lang, kind, name, occasion,
+            gift.clean(request.form.get("greeting", ""), gift.GREETING_LENGTH, lines=True),
+            gift.clean(request.form.get("sender", ""), gift.NAME_LENGTH),
+        )
+    except Exception:
+        logger.exception("Geschenk-PDF fehlgeschlagen (%s)", key)
+        return None, "failed"
+    return send_file(io.BytesIO(content), mimetype="application/pdf", as_attachment=True,
+                     download_name="gift.pdf"), ""
+
+
+@web.post(f"/{LANG}/reading/<reading_id>/gift")
+def reading_gift(lang, reading_id):
+    item = _reading_or_404(reading_id)
+    path = service.pdf_path(item["id"])
+    if item["status"] != "ready" or not os.path.exists(path):
+        abort(404)
+    # Sprache der Legung, nicht der Seite: Deckblatt und Bericht sollen zusammenpassen
+    response, error = _gift_file(item["lang"], path, item["service"], item["id"])
+    if error:
+        return redirect(url_for("web.reading", lang=lang, reading_id=reading_id, gift=error, _anchor="gift"), code=303)
+    return response
+
+
+@web.route(f"/{LANG}/gift/<token>", methods=["GET", "POST"])
+def bot_gift(lang, token):
+    """Bericht aus dem Bot: wer den Link aus dem Chat hat, darf ihn gestalten."""
+    item = gift.find(token)
+    if not item:
+        abort(404)
+    error = _gift_error()
+    if request.method == "POST":
+        response, failed = _gift_file(item["lang"], gift.report_path(token), item["service"], token)
+        if not failed:
+            return response
+        return redirect(url_for("web.bot_gift", lang=lang, token=token, gift=failed, _anchor="gift"), code=303)
+    page = render_template("gift.html", kind=item["service"], gift_error=error,
+                           gift_action=url_for("web.bot_gift", lang=lang, token=token))
+    return page, {"X-Robots-Tag": "noindex"}
 
 
 # --- Abos ---------------------------------------------------------------------

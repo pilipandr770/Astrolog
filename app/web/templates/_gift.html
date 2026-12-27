@@ -1,0 +1,25 @@
+<section class="paper" id="gift">
+  <h2>{{ t('gift_heading') }}</h2>
+  <p>{{ t('gift_intro') }}</p>
+  <form class="ask" method="post" action="{{ gift_action }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if gift_error %}<p class="message" role="alert">{{ t('gift_error_' ~ gift_error) }}</p>{% endif %}
+
+    <label for="gift_name">{{ t('gift_name_label') }}</label>
+    <input id="gift_name" name="name" required maxlength="40" autocomplete="off">
+
+    <label for="gift_occasion">{{ t('gift_occasion_label') }}</label>
+    <select id="gift_occasion" name="occasion">
+      {% for occasion in ('birthday', 'gift', 'self') %}<option value="{{ occasion }}">{{ t('gift_occasion_' ~ occasion) }}</option>{% endfor %}
+    </select>
+
+    <label for="gift_greeting">{{ t('gift_greeting_label') }}</label>
+    <textarea id="gift_greeting" name="greeting" rows="4" maxlength="500"></textarea>
+
+    <label for="gift_sender">{{ t('gift_sender_label') }}</label>
+    <input id="gift_sender" name="sender" maxlength="40" autocomplete="off">
+
+    <p class="hint">{{ t('gift_privacy') }}</p>
+    <button class="button" type="submit">{{ t('gift_button') }}</button>
+  </form>
+</section>

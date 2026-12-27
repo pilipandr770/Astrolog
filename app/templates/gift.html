@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+    /* Vor den fertigen Bericht gesetzt: Deckblatt mit Namen, dahinter die Glückwünsche.
+       Kein Kursiv (siehe report_base.html). */
+    @page { size: A4; margin: 0; background: #1c1934; }
+    @page letter { background: #fdfaf3; }
+    body { margin: 0; font-family: 'EB Garamond', 'DejaVu Serif', serif; }
+    .sheet { position: relative; height: 296mm; overflow: hidden; text-align: center; }
+    .stars { position: absolute; top: 0; left: 0; width: 210mm; height: 297mm; }
+    .frame { position: absolute; top: 11mm; left: 11mm; right: 11mm; bottom: 11mm; border: 0.8pt solid #c9a24a; }
+    .frame.inner { top: 13.5mm; left: 13.5mm; right: 13.5mm; bottom: 13.5mm; border: 0.3pt solid rgba(201, 162, 74, 0.6); }
+
+    .cover { color: #f4ecdc; }
+    .occasion { position: absolute; top: 34mm; left: 20mm; right: 20mm; font-size: 22pt; color: #e9c465; }
+    .wheel { position: absolute; top: 58mm; left: 40mm; width: 130mm; height: 130mm; }
+    .wheel svg { width: 130mm; height: 130mm; }
+    .initial { position: absolute; top: 101mm; left: 0; right: 0; font-size: 92pt; line-height: 1; color: #f8f1e2; }
+    .name { position: absolute; top: 202mm; left: 22mm; right: 22mm; font-size: 40pt; line-height: 1.15; color: #f8f1e2; overflow-wrap: break-word; }
+    .name.long { font-size: 28pt; }
+    .kind { position: absolute; top: 236mm; left: 22mm; right: 22mm; font-size: 14pt; color: #d9c38f; }
+    .from { position: absolute; bottom: 24mm; left: 22mm; right: 22mm; font-size: 12pt; color: #a8905e; }
+
+    .letter { page: letter; page-break-before: always; color: #2b2320; }
+    .letter .ornament { position: absolute; top: 48mm; left: 0; right: 0; font-family: 'DejaVu Sans', sans-serif; font-size: 16pt; color: #c9a24a; letter-spacing: 0.8em; }
+    .letter .words { position: absolute; top: 76mm; left: 34mm; right: 34mm; }
+    .letter .to { font-size: 22pt; color: #4a2f17; margin: 0 0 10mm 0; }
+    .letter .greeting { font-size: 16pt; line-height: 1.65; white-space: pre-line; overflow-wrap: break-word; margin: 0; }
+    .letter .sender { font-size: 16pt; color: #6b4520; margin: 12mm 0 0 0; }
+    .letter .next { position: absolute; bottom: 30mm; left: 34mm; right: 34mm; font-size: 11pt; color: #8a7a5c; border-top: 0.6pt solid #e2d1a8; padding-top: 6mm; }
+</style>
+</head>
+<body>
+    <section class="sheet cover">
+        {{ stars_svg }}
+        <div class="frame"></div>
+        <div class="frame inner"></div>
+        <div class="occasion">{{ occasion }}</div>
+        <div class="wheel">{{ wheel_svg }}</div>
+        <div class="initial">{{ name[:1] | upper }}</div>
+        <div class="name {% if name | length > 18 %}long{% endif %}">{{ name }}</div>
+        <div class="kind">{{ kind }}</div>
+        <div class="from">{% if sender_line %}{{ sender_line }}<br>{% endif %}{{ today }}</div>
+    </section>
+
+    {% if greeting %}
+    <section class="sheet letter">
+        <div class="ornament">✦ ✦ ✦</div>
+        <div class="words">
+            <p class="to">{{ name }}</p>
+            <p class="greeting">{{ greeting }}</p>
+            {% if sender %}<p class="sender">— {{ sender }}</p>{% endif %}
+        </div>
+        <div class="next">{{ next_line }}: {{ kind }}</div>
+    </section>
+    {% endif %}
+</body>
+</html>

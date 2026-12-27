@@ -159,6 +159,7 @@ def present(result: dict, lang: str) -> dict:
             for original, english in jyotish_book.period_data()["names"].items()
             if original != i18n.planet_name(english, lang)
         )),
+        "overview": [p.strip() for p in model.get("overview", "").split("\n") if p.strip()],
         "summary": [p.strip() for p in model.get("summary", "").split("\n") if p.strip()],
         "key_points": model.get("key_points", []),
         "as_of": t("as_of").format(date=_day(result["today"])),

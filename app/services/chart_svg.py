@@ -16,6 +16,7 @@ claude_service.PLANET_GLYPHS).
 Die Symbole brauchen eine Schrift mit dem Unicode-Block "Miscellaneous
 Symbols" — im Docker-Image ist dafür fonts-dejavu-core installiert.
 """
+import math
 from datetime import date
 from html import escape
 
@@ -276,6 +277,30 @@ def dasha_timeline_svg(
 
 
 # --- Sternenhimmel für das Deckblatt --------------------------------------
+
+def zodiac_wheel_svg(size: int = 400) -> str:
+    """Ring mit den zwölf Zeichen für das Geschenk-Deckblatt; die Mitte bleibt frei."""
+    c = size / 2
+    gold = "#c9a24a"
+    point = lambda radius, degree: (c + radius * math.cos(math.radians(degree)),     # noqa: E731
+                                    c + radius * math.sin(math.radians(degree)))
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">']
+    for radius, width in ((0.49, 1.4), (0.475, 0.5), (0.37, 1.0), (0.355, 0.4)):
+        parts.append(f'<circle cx="{c}" cy="{c}" r="{radius * size:.1f}" fill="none" stroke="{gold}" stroke-width="{width}"/>')
+    for step in range(72):
+        x1, y1 = point(0.355 * size, step * 5)
+        x2, y2 = point((0.338 if step % 6 == 0 else 0.347) * size, step * 5)
+        parts.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{gold}" stroke-width="0.6"/>')
+    for index in range(12):
+        x1, y1 = point(0.37 * size, index * 30 - 90)
+        x2, y2 = point(0.475 * size, index * 30 - 90)
+        parts.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{gold}" stroke-width="0.6"/>')
+        x, y = point(0.4225 * size, index * 30 - 75)
+        parts.append(f'<text x="{x:.1f}" y="{y + size * 0.018:.1f}" text-anchor="middle" fill="#e9c465" '
+                     f'font-family="DejaVu Sans" font-size="{size * 0.052:.1f}">{chr(0x2648 + index)}</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
 
 def starfield_svg(seed: int = 7, count: int = 90) -> str:
     """

@@ -32,6 +32,10 @@
     <p><a class="button" href="{{ url_for('web.pdf', lang=lang, reading_id=reading.id) }}">{{ t('btn_pdf') }}</a></p>
     <p class="muted">{{ t('jyotish_about') }}</p>
     <p class="muted">{{ book.names }}</p>
+    {% if book.overview %}
+    <h2>{{ t('overview_title') }}</h2>
+    {% for paragraph in book.overview %}<p>{{ paragraph }}</p>{% endfor %}
+    {% endif %}
 
     {% for section in book.sections %}
       {% if section.id == 'Sun' %}
@@ -113,5 +117,6 @@
   {% include "_buy.html" %}
   {% endif %}
 {% endif %}
+{% if ready %}{% include "_gift.html" %}{% endif %}
 {% if chat %}{% include "_consult.html" %}{% endif %}
 {% endblock %}

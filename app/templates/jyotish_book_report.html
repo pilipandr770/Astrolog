@@ -8,7 +8,7 @@
     .about { background: #f3e9d2; border-left: 3pt solid #c9a24a; border-radius: 0 4pt 4pt 0; padding: 7pt 12pt; font-size: 10pt; }
     .about p { margin: 0 0 3pt 0; }
     .facts { color: #8a7a5c; font-size: 10pt; margin: 0 0 4pt 0; }
-    .quote { color: #6f6458; border-left: 2pt solid #c9a24a; padding-left: 8pt; margin: 0 0 6pt 0; }
+    .quote { color: #8a7a5c; border-left: 2pt solid #c9a24a; padding-left: 8pt; margin: 4pt 0 6pt 0; font-size: 9.5pt; }
     .quote p { margin: 0; }
     .quote .ref { font-size: 8.5pt; color: #a8905e; }
     .label { font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: #a8905e; margin: 6pt 0 0 0; page-break-after: avoid; }
@@ -17,9 +17,10 @@
 
 {% block body %}
     <div class="interpretation">
-        <div class="about">
-            <p>{{ labels.jyotish_about }}</p>
-            <p>{{ book.names }}</p>
+        <div class="overview">
+            <h2>{{ fixed.overview_title }}</h2>
+            {% for paragraph in book.overview or book.summary %}<p>{{ paragraph }}</p>{% endfor %}
+            <p class="note">{{ fixed.report_source_note }}</p>
         </div>
 
         {% for section in book.sections %}
@@ -39,21 +40,33 @@
 
         {% if section.kind == 'house' %}<h3>{{ section.heading }}</h3>{% else %}<h2>{{ section.heading }}</h2>{% endif %}
         {% for line in section.facts %}<p class="facts">{{ line }}</p>{% endfor %}
-        {% for quote in section.quotes %}
-        <div class="quote"><p lang="en">{{ quote.text }}</p><p class="ref">{{ quote.ref }}</p></div>
-        {% endfor %}
-        {% if section.note %}<p class="facts">{{ section.note }}</p>{% endif %}
         {% if section.translation %}
-        <p class="label">{{ labels.translation_title }}</p>
-        <p style="white-space: pre-line">{{ section.translation }}</p>
         <p class="label">{{ labels.meaning_title }}</p>
         <p>{{ section.for_you }}</p>
         {% endif %}
+        {% if section.note and not (section.translation or section.quotes) %}<p class="facts">{{ section.note }}</p>{% endif %}
         {% endfor %}
 
         <h2>{{ labels.summary_title }}</h2>
         {% for paragraph in book.summary %}<p>{{ paragraph }}</p>{% endfor %}
         <ul>{% for point in book.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
         <p class="facts">{{ book.as_of }}</p>
+
+        <div class="appendix">
+            <h2>{{ fixed.appendix_title }}</h2>
+            {% for section in book.sections if section.translation or section.quotes %}
+            <h3>{{ section.heading }}</h3>
+            {% for line in (section.translation or '').split('\n') if line.strip() %}<p>{{ line }}</p>{% endfor %}
+            {% for quote in section.quotes %}
+            <div class="quote"><p lang="en">{{ quote.text }}</p><p class="ref">{{ quote.ref }}</p></div>
+            {% endfor %}
+            {% if section.note %}<p class="facts">{{ section.note }}</p>{% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="colophon">
+            <h3>{{ fixed.about_heading }}</h3>
+            <div class="about"><p>{{ labels.jyotish_about }}</p><p>{{ book.names }}</p></div>
+        </div>
     </div>
 {% endblock %}

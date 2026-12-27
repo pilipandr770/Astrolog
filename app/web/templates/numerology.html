@@ -49,6 +49,10 @@
 
 {% if ready %}
   <section class="paper report">
+    {% if book.overview %}
+      <h2>{{ t('overview_title') }}</h2>
+      {% for paragraph in book.overview %}<p>{{ paragraph }}</p>{% endfor %}
+    {% endif %}
     {% for section in book.sections %}
       <h2>{{ section.heading }}</h2>
       {% for line in section.facts %}<p>{{ line }}</p>{% endfor %}
@@ -90,5 +94,6 @@
   {% set buy_text = 'num_buy_text' %}
   {% include "_buy.html" %}
 {% endif %}
+{% if ready %}{% include "_gift.html" %}{% endif %}
 {% if chat %}{% include "_consult.html" %}{% endif %}
 {% endblock %}

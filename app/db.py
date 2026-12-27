@@ -102,6 +102,13 @@ CREATE TABLE IF NOT EXISTS web_readings (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
 );
+-- Berichte aus dem Bot, die sich als Geschenk gestalten lassen (app/services/gift.py)
+CREATE TABLE IF NOT EXISTS web_gifts (
+    token TEXT PRIMARY KEY,
+    lang TEXT NOT NULL,
+    service TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS web_usage (
     key TEXT NOT NULL,
     day TEXT NOT NULL,

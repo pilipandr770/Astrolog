@@ -180,6 +180,17 @@
 
     figure { margin: 6pt 0 16pt 0; page-break-inside: avoid; }
 
+    /* „Das Wichtigste“: eine eigene Seite vor den Einzelheiten */
+    /* Die Buchzitate stehen gesammelt hinten: vorn liest man die Erklärung */
+    .appendix { margin-top: 26pt; }
+    .appendix h2, .appendix h3 { page-break-after: avoid; }
+    .overview { page-break-after: always; }
+    .overview p { font-size: 13.5pt; line-height: 1.65; text-align: left; }
+    .overview ul { margin-top: 14pt; }
+    .overview li { font-size: 12.5pt; margin-bottom: 6pt; }
+    .overview .note { font-size: 9.5pt; color: #8a7a5c; margin-top: 22pt; border-top: 0.6pt solid #e2d1a8; padding-top: 7pt; }
+    .colophon { margin-top: 20pt; page-break-inside: avoid; }
+
     .disclaimer {
         margin-top: 28pt;
         font-size: 8.5pt;
@@ -215,12 +226,6 @@
 
     {% block appendix %}{% endblock %}
 
-    <div class="disclaimer">
-        Diese Auswertung dient der Unterhaltung und Selbstreflexion und ersetzt
-        keine medizinische, rechtliche oder finanzielle Beratung. Der Text wurde mit
-        Hilfe von KI erstellt. /
-        This report is for entertainment and self-reflection purposes only. The text
-        was created with the help of AI.
-    </div>
+    <div class="disclaimer">{{ fixed.report_disclaimer }}</div>
 </body>
 </html>

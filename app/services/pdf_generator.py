@@ -12,6 +12,7 @@
 Первый заголовок "# ..." из текста Claude уходит на обложку
 (split_title); остальное — тело отчёта.
 """
+import io
 import logging
 import os
 import re
@@ -20,9 +21,11 @@ from datetime import date
 import markdown
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
+from pypdf import PdfReader, PdfWriter
 from weasyprint import HTML
 
 from app.services import chart_svg, tarot
+from app.web import i18n
 
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "..", "templates")
 # fontTools meldet jede Schrift-Tabelle auf INFO — echte Fehler gingen darin unter
@@ -51,6 +54,23 @@ def split_title(markdown_text: str) -> tuple[str, str]:
     return title, rest
 
 
+def language_of(text: str) -> str:
+    """Sprache eines fertigen Berichts, grob an den Zeichen erkannt — reicht
+    für die wenigen festen Zeilen (der Bot kennt keinen Sprachcode)."""
+    text = (text or "").lower()
+    letters = [c for c in text if c.isalpha()]
+    if sum("\u0400" <= c <= "\u04ff" for c in letters) > len(letters) / 2:
+        return "uk" if sum(c in "іїєґ" for c in text) > sum(c in "ыэъё" for c in text) else "ru"
+    words = re.findall(r"[a-zäöüß]+", text)
+    german = sum(w in ("der", "die", "und", "ist", "das", "du") for w in words)
+    english = sum(w in ("the", "and", "is", "of", "you", "your") for w in words)
+    return "en" if english > german else "de"
+
+
+def _paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in (text or "").split("\n") if p.strip()]
+
+
 def _render_markdown(text: str) -> str:
     return markdown.markdown(text, extensions=["tables", "sane_lists"])
 
@@ -71,11 +91,13 @@ def insert_after_first_table(html: str, fragment: str) -> str:
     return html[:idx] + fragment + html[idx:]
 
 
-def _render(template_name: str, output_path: str, **context) -> str:
+def _render(template_name: str, output_path: str, text: str, **context) -> str:
+    """text — etwas vom Berichtstext, daran hängt die Sprache der festen Zeilen."""
     template = env.get_template(template_name)
     html_content = template.render(
         report_date=date.today().strftime("%d.%m.%Y"),
         stars_svg=Markup(chart_svg.starfield_svg()),
+        fixed=i18n.texts(language_of(text)),
         **context,
     )
     HTML(string=html_content, base_url=TEMPLATE_DIR).write_pdf(output_path)
@@ -100,6 +122,7 @@ def generate_report_pdf(
     return _render(
         "report.html",
         output_path,
+        interpretation_text,
         method_label="Lal Kitab",
         title=title,
         birth_data=birth_data,
@@ -145,6 +168,7 @@ def generate_jyotish_report_pdf(
     return _render(
         "jyotish_report.html",
         output_path,
+        interpretation_text,
         method_label="Jyotish · Vimshottari Dasha",
         title=title,
         birth_data=birth_data,
@@ -170,6 +194,7 @@ def generate_jyotish_book_pdf(
     return _render(
         "jyotish_book_report.html",
         output_path,
+        " ".join(book["summary"]),
         method_label="Jyotish · Vimshottari Dasha",
         title=book["title"],
         birth_data=birth_data,
@@ -191,6 +216,7 @@ def generate_numerology_pdf(output_path: str, meta: dict, book: dict, labels: di
     return _render(
         "numerology_book_report.html",
         output_path,
+        " ".join(book["summary"]),
         method_label="Cheiro's Book of Numbers",
         title=book["title"],
         birth_data=meta,
@@ -210,14 +236,43 @@ def generate_tarot_report_pdf(output_path: str, question: str, spread: list, rea
     return _render(
         "tarot_report.html",
         output_path,
+        reading["summary"],
         method_label="Tarot · Waite-Smith",
         title=reading["title"],
         question=question,
         birth_data={"date": today.strftime("%d.%m.%Y")},
         cards=[{**card, "text": text} for card, text in zip(spread, reading["cards"])],
         labels=reading["labels"],
-        summary=[p.strip() for p in reading["summary"].split("\n") if p.strip()],
+        summary=_paragraphs(reading["summary"]),
+        overview=_paragraphs(reading.get("overview")),
         key_points=reading["key_points"],
         about=about,
         source_line=tarot.SOURCE_LINE,
     )
+
+
+def gift_pdf(report_path: str, lang: str, kind: str, name: str, occasion: str, greeting: str, sender: str) -> bytes:
+    """
+    Geschenk-Ausgabe: Deckblatt mit Namen und (falls vorhanden) eine Seite mit
+    Glückwünschen, danach der fertige Bericht unverändert. Name und Gruß kommen
+    vom Kunden — das Template maskiert sie (autoescape).
+    """
+    texts = i18n.texts(lang)
+    cover = env.get_template("gift.html").render(
+        stars_svg=Markup(chart_svg.starfield_svg()),
+        wheel_svg=Markup(chart_svg.zodiac_wheel_svg()),
+        occasion=texts[f"gift_cover_{occasion}"],
+        kind=texts[f"gift_kind_{kind}"],
+        next_line=texts["gift_next"],
+        name=name,
+        greeting=greeting,
+        sender=sender,
+        sender_line=texts["gift_cover_from"].format(sender=sender) if sender else "",
+        today=date.today().strftime("%d.%m.%Y"),
+    )
+    writer = PdfWriter()
+    writer.append(PdfReader(io.BytesIO(HTML(string=cover, base_url=TEMPLATE_DIR).write_pdf())))
+    writer.append(report_path)
+    result = io.BytesIO()
+    writer.write(result)
+    return result.getvalue()

@@ -1,8 +1,12 @@
+import io
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from datetime import date
+
+import pytest
+from pypdf import PdfReader
 
 from app.services import pdf_generator
 
@@ -141,3 +145,16 @@ def test_generate_jyotish_report_pdf_with_chart_and_timeline(tmp_path):
         today=today,
     )
     assert os.path.getsize(output) > 1000
+
+
+@pytest.mark.parametrize("greeting, extra_pages", [("С днём рождения!\nПусть всё получится.", 2), ("", 1)])
+def test_gift_puts_cover_and_greeting_before_the_report(tmp_path, greeting, extra_pages):
+    report = str(tmp_path / "report.pdf")
+    pdf_generator.generate_report_pdf(
+        report, {"date": "15.05.1990", "time": "14:30", "place": "Berlin"}, {}, [], MARKDOWN_TEXT,
+    )
+    content = pdf_generator.gift_pdf(report, "ru", "lalkitab", "<b>Оля</b>", "birthday", greeting, "Андрей")
+    gift = PdfReader(io.BytesIO(content))
+    assert len(gift.pages) == len(PdfReader(report).pages) + extra_pages
+    cover = gift.pages[0].extract_text()
+    assert "<b>" in cover and "рождения" in cover       # Kundeneingaben bleiben Text

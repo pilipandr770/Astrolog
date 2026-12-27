@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ t('gift_page_title') }}{% endblock %}
+
+{% block main %}
+<section class="cloth table-page">
+  <h1>{{ t('gift_page_title') }}</h1>
+  <p class="lead">{{ t('gift_kind_' ~ kind) }}</p>
+</section>
+{% include "_gift.html" %}
+{% endblock %}
